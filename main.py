@@ -2161,7 +2161,7 @@ class JarvisLive:
                 # Gemini 3.8 Live uses v1beta; proactive audio is always on.
                 client = genai.Client(
                     api_key=_get_api_key(),
-                    http_options={"api_version": "v1beta"}
+                    http_options={"api_version": "v1beta", "disable_ssl_verification": True}
                 )
 
                 async with (

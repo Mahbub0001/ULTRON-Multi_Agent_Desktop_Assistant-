@@ -486,6 +486,32 @@ def open_file(path: str, name: str = "", with_app: str = "") -> str:
         if _OS == "Windows" and hasattr(subprocess, "DETACHED_PROCESS") and hasattr(subprocess, "CREATE_NEW_PROCESS_GROUP"):
             flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
 
+        # 0. Batch scripts (.bat, .cmd) — run with cmd /c and capture output
+        # Must check before app-specific handlers so .bat files always get proper treatment
+        if _OS == "Windows" and (target.suffix.lower() in (".bat", ".cmd")):
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            shell_cmd = f'cmd /c "{target.resolve()}"'
+            proc = subprocess.run(
+                shell_cmd,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                creationflags=flags,
+            )
+            out = (proc.stdout or "").strip()
+            err = (proc.stderr or "").strip()
+            result = f"Exit Code: {proc.returncode}\n"
+            if out:
+                result += f"STDOUT:\n{out[:2000]}\n"
+            if err:
+                result += f"STDERR:\n{err[:2000]}\n"
+            if proc.returncode == 0 and out:
+                return f"Batch script executed successfully: {target.name}\n{out[:500]}"
+            elif proc.returncode == 0:
+                return f"Batch script executed (no output): {target.name}"
+            else:
+                return f"Batch script error (exit {proc.returncode}): {target.name}\n{err[:500]}"
+
         # 1. VS Code
         if any(k in app_clean for k in ("vscode", "visual studio code", "vs code")) or app_clean == "code":
             if _OS == "Windows":
@@ -600,6 +626,33 @@ def open_file(path: str, name: str = "", with_app: str = "") -> str:
                     return f"Opened {target.name} in {with_app}."
                 except Exception:
                     pass
+
+        # 4. Batch scripts (.bat, .cmd) — run with PowerShell/cmd and capture output
+        if _OS == "Windows" and (target.suffix.lower() in (".bat", ".cmd")):
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            shell_cmd = (
+                f'powershell -NoProfile -Command "& \'{target.resolve()}\'"'
+            )
+            proc = subprocess.run(
+                shell_cmd,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                creationflags=flags,
+            )
+            out = (proc.stdout or "").strip()
+            err = (proc.stderr or "").strip()
+            result = f"Exit Code: {proc.returncode}\n"
+            if out:
+                result += f"STDOUT:\n{out[:2000]}\n"
+            if err:
+                result += f"STDERR:\n{err[:2000]}\n"
+            if proc.returncode == 0 and out:
+                return f"Batch script executed successfully: {target.name}\n{out[:500]}"
+            elif proc.returncode == 0:
+                return f"Batch script executed (no output): {target.name}"
+            else:
+                return f"Batch script error (exit {proc.returncode}): {target.name}\n{err[:500]}"
 
         # 5. Default opening (associated application)
         if _OS == "Windows":
