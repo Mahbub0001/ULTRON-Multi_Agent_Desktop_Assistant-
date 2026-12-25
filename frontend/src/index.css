@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="obsidian"] {
+  --bg: #02080d;
+  --surface: #05111a;
+  --surface-2: #081926;
+  --surface-hover: #0d2536;
+  --border: #12364d;
+  --border-strong: #1c5373;
+  --text: #dff6ff;
+  --text-muted: #7cb3c9;
+  --text-dim: #4c8299;
+  --primary: #00d4ff;
+  --primary-fg: #01131d;
+  --accent: #ff6b00;
+  --success: #00ff88;
+  --warning: #ffcc00;
+  --danger: #ff3355;
+  --avatar-bg: #010a10;
+}
+
+[data-theme="midnight"] {
+  --bg: #060913;
+  --surface: #0b1120;
+  --surface-2: #111a2e;
+  --surface-hover: #192540;
+  --border: #1e2e4f;
+  --border-strong: #2d4473;
+  --text: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --avatar-bg: #060b16;
+}
+
+[data-theme="slate"] {
+  --bg: #0f1419;
+  --surface: #151c24;
+  --surface-2: #1c2631;
+  --surface-hover: #24303e;
+  --border: #2c3a4a;
+  --border-strong: #3d5166;
+  --text: #f1f5f9;
+  --text-muted: #a3b3c4;
+  --text-dim: #738598;
+  --avatar-bg: #0b1015;
+}
+
+[data-theme="light"] {
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --surface-2: #edf2f7;
+  --surface-hover: #e2e8f0;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --primary-fg: #ffffff;
+  --avatar-bg: #020a11;
+}
+
+[data-density="compact"] {
+  --pad-card: 0.75rem;
+  --gap-grid: 0.625rem;
+}
+
+[data-density="comfortable"] {
+  --pad-card: 1.125rem;
+  --gap-grid: 1rem;
+}
+
+[data-font="small"] {
+  font-size: 13px;
+}
+[data-font="normal"] {
+  font-size: 14px;
+}
+[data-font="large"] {
+  font-size: 15.5px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.ul-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: var(--pad-card);
+}
+
+.ul-surface-2 {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.ul-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+
+.ul-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.ul-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ul-btn:focus-visible,
+.ul-input:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ul-btn-primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.ul-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--primary);
+}
+
+.ul-btn-danger {
+  background: rgba(255, 51, 85, 0.14);
+  color: var(--danger);
+  border-color: rgba(255, 51, 85, 0.4);
+}
+
+.ul-btn-danger:hover:not(:disabled) {
+  background: rgba(255, 51, 85, 0.24);
+}
+
+.ul-input {
+  width: 100%;
+  padding: 0.5rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.875rem;
+  transition: border-color 160ms ease;
+}
+
+.ul-input:hover {
+  border-color: var(--border-strong);
+}
+
+.ul-input::placeholder {
+  color: var(--text-dim);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
