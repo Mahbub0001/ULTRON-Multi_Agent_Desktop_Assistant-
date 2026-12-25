@@ -1222,11 +1222,17 @@ _scroll_thread: threading.Thread | None = None
 
 def _continuous_scroll() -> None:
     from core.browser_scroll import scroll_native
-    while not _scroll_stop.wait(0.35):
+    consecutive_errors = 0
+    while not _scroll_stop.wait(0.15):
         if not _native_browser_window():
             break
-        if str(scroll_native("down", 360)).startswith("Error:"):
-            break
+        res = str(scroll_native("down", 840, speed="fast"))
+        if res.startswith("Error:"):
+            consecutive_errors += 1
+            if consecutive_errors >= 3 or "target changed" in res.lower():
+                break
+        else:
+            consecutive_errors = 0
     _scroll_stop.set()
 
 def browser_control(
@@ -1409,7 +1415,9 @@ def browser_control(
         # A visible native tab takes precedence over an older automation session.
         if _native_browser_window():
             from core.browser_scroll import scroll_native
-            result = scroll_native(params.get("direction", "down"), params.get("amount", 500))
+            amt = params.get("amount", 500)
+            spd = params.get("speed", "normal")
+            result = scroll_native(params.get("direction", "down"), amt, speed=spd)
         elif _registry.has(browser):
             sess = _registry.get(browser)
             try:

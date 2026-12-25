@@ -27,39 +27,43 @@ def content_rect(active):
 
 def movement(before, after, direction):
     """Require coherent vertical translation; animation alone is insufficient."""
-    from PIL import ImageChops, ImageStat
+    import numpy as np
     if before.size != after.size:
         return None
     width = min(320, before.width)
     height = max(1, round(before.height * width / before.width))
-    a = before.convert("L").resize((width, height))
-    b = after.convert("L").resize((width, height))
-    baseline = ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
-    if baseline < 2:
+    a = np.asarray(before.convert("L").resize((width, height)), dtype=np.int16)
+    b = np.asarray(after.convert("L").resize((width, height)), dtype=np.int16)
+    baseline = float(np.abs(a - b).mean())
+    if baseline < 2.0:
         return None
+    limit = min(8.0, baseline * 0.55)
+    # Ignore 1-scaled-px jitter on wide desktop captures (prevents bogus "4px" matches).
+    min_shift = 2 if before.width > 400 else 1
+    max_shift = max(min_shift + 1, height - max(80, height // 4))
     best = None
-    # Wheel distance and display scaling rarely land on multiples of four.
-    for shift in range(1, max(1, height - max(80, height // 4))):
+    for shift in range(min_shift, max_shift):
         if direction == "down":
-            old = a.crop((0, shift, width, height))
-            new = b.crop((0, 0, width, height - shift))
+            error = float(np.abs(a[shift:] - b[:height - shift]).mean())
         else:
-            old = a.crop((0, 0, width, height - shift))
-            new = b.crop((0, shift, width, height))
-        error = ImageStat.Stat(ImageChops.difference(old, new)).mean[0]
-        if error < min(8, baseline * 0.55) and (best is None or error < best[0]):
+            error = float(np.abs(a[:height - shift] - b[shift:]).mean())
+        if error < limit and (best is None or error < best[0]):
             best = (error, shift)
     return round(best[1] * before.width / width) if best else None
 
 
-def scroll_native(direction="down", amount=500):
+def scroll_native(direction="down", amount=500, speed="normal"):
     import pyautogui
     from core.universal_operator import get_active_window
     direction = str(direction).strip().lower()
     if direction not in ("down", "up"):
         return "Error: Scroll direction must be down or up."
+    speed_norm = str(speed or "normal").strip().lower()
+    fast = speed_norm == "fast"
     try:
-        amount = max(120, min(2400, abs(int(amount))))
+        amount = max(120, min(3600, abs(int(amount))))
+        if amount >= 800:
+            fast = True
         active = get_active_window()
         if active.app_category != "browser":
             return "Error: Focus the intended browser before scrolling."
@@ -69,14 +73,22 @@ def scroll_native(direction="down", amount=500):
         if width < 250 or height < 200:
             return "Error: Browser content is not sufficiently visible to scroll."
         region = (left + int(width * .32), top + 20, int(width * .36), height - 40)
-        # Keep enough shared content between captures to prove translation.
-        # A large wheel burst can replace the entire feed and defeat read-back.
-        remaining = max(1, min(20, round(amount / 120)))
-        chunk = max(1, min(2, (height - 40) // 240))
+        remaining = max(1, min(30, round(amount / 120)))
+        if fast:
+            chunk = max(3, min(6, (height - 40) // 140))
+            fractions = (0.90, 0.10)  # avoid hovering YouTube center video previews
+            settle_s = 0.22
+        else:
+            chunk = max(1, min(2, (height - 40) // 240))
+            fractions = (0.5, 0.6)
+            settle_s = 0.30
         total_pixels = 0
         while remaining:
             clicks = min(chunk, remaining) * (-1 if direction == "down" else 1)
-            pixels = _scroll_chunk(active, region, left, top, width, height, clicks, direction)
+            pixels = _scroll_chunk(
+                active, region, left, top, width, height, clicks, direction,
+                fractions=fractions, settle_s=settle_s,
+            )
             if isinstance(pixels, str):
                 return pixels
             total_pixels += pixels
@@ -87,20 +99,21 @@ def scroll_native(direction="down", amount=500):
         return f"Error: Browser scroll could not be verified: {exc}."
 
 
-def _scroll_chunk(active, region, left, top, width, height, clicks, direction):
+def _scroll_chunk(active, region, left, top, width, height, clicks, direction,
+                  fractions=(.5, .6), settle_s=0.30):
     import pyautogui
     from PIL import ImageChops
     from core.universal_operator import get_active_window
 
-    for fraction in (.5, .6):
+    for fraction in fractions:
         current = get_active_window()
         if current.hwnd != active.hwnd or current.rect != active.rect or current.title != active.title:
             return "Error: Browser target changed; inspect before retrying."
         pyautogui.moveTo(left + int(width * fraction), top + height // 2)
-        time.sleep(.08)
+        time.sleep(.05)
         before = pyautogui.screenshot(region=region)
         pyautogui.scroll(clicks)
-        time.sleep(.4)
+        time.sleep(settle_s)
         after = pyautogui.screenshot(region=region)
         current = get_active_window()
         if current.hwnd != active.hwnd or current.rect != active.rect or current.title != active.title:
