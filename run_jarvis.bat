@@ -41,6 +41,7 @@ set "ULTRON_PYTHON=python"
 
 echo Starting JARVIS...
 echo Working directory: %CD%
+"%ULTRON_PYTHON%" -c "import ultron_native; print(f'Native engine: ultron_native v{ultron_native.__version__} (Rust active)')" 2>nul || echo Native engine: Python fallback
 echo.
 
 :: Launch the main application
