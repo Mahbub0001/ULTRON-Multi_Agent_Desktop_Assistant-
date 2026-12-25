@@ -53,6 +53,11 @@ import time
 
 import numpy as np
 
+try:
+    import ultron_native as _NATIVE
+except Exception:
+    _NATIVE = None
+
 # Log-spaced edges across the range that carries speech. Coarse on purpose:
 # fine bins would track pitch, and pitch is exactly what differs between two
 # people saying the same word — we want the *timbre* that echo preserves.
@@ -93,6 +98,48 @@ _WARMUP = 16          # blocks (~1 s) of listening before judging anyone
 _RELEARN_RUN = 28     # a 'voice' lasting this long means the room changed
 
 
+_FFT_CACHE: dict[tuple[int, int], tuple[np.ndarray, int, list[tuple[int, int]]]] = {}
+
+
+def _fft_plan(size: int, sr: int) -> tuple[np.ndarray, int, list[tuple[int, int]]]:
+    """Cached Hanning window, FFT size and contiguous bin ranges per (size, sr)."""
+    key = (size, sr)
+    plan = _FFT_CACHE.get(key)
+    if plan is not None:
+        return plan
+    win = np.hanning(size).astype(np.float32)
+    n = 1 << (size - 1).bit_length()
+    freqs = np.fft.rfftfreq(n, 1.0 / sr)
+    ranges: list[tuple[int, int]] = []
+    for i in range(len(_BAND_EDGES) - 1):
+        idx = np.flatnonzero((freqs >= _BAND_EDGES[i]) & (freqs < _BAND_EDGES[i + 1]))
+        if idx.size:
+            ranges.append((int(idx[0]), int(idx[-1]) + 1))
+        else:
+            ranges.append((0, 0))
+    plan = (win, n, ranges)
+    if len(_FFT_CACHE) > 16:
+        _FFT_CACHE.clear()
+    _FFT_CACHE[key] = plan
+    return plan
+
+
+def _percentile(values: list[float], q: float) -> float:
+    """Linear-interpolated percentile for small lists without NumPy dispatch."""
+    if _NATIVE is not None:
+        return float(_NATIVE.percentile(values, q))
+    if not values:
+        return 0.0
+    s = sorted(values)
+    n = len(s)
+    if n == 1:
+        return s[0]
+    pos = max(0.0, min(100.0, q)) * 0.01 * (n - 1)
+    lo = int(pos)
+    hi = lo + 1 if lo + 1 < n else lo
+    return s[lo] + (s[hi] - s[lo]) * (pos - lo)
+
+
 def band_energies(pcm, sr: int) -> np.ndarray:
     """Raw energy per speech band — the fingerprint we compare.
 
@@ -100,16 +147,16 @@ def band_energies(pcm, sr: int) -> np.ndarray:
     another, and a projection needs real magnitudes.
     """
     x = np.asarray(pcm, dtype=np.float32)
-    if x.size < 64:
+    size = int(x.size)
+    if size < 64:
         return np.zeros(len(_BAND_EDGES) - 1, dtype=np.float32)
-    x = x - x.mean()
-    n = 1 << (int(x.size) - 1).bit_length()          # next power of two
-    mag = np.abs(np.fft.rfft(x * np.hanning(x.size), n=n))
-    freqs = np.fft.rfftfreq(n, 1.0 / sr)
-    out = np.empty(len(_BAND_EDGES) - 1, dtype=np.float32)
-    for i in range(len(_BAND_EDGES) - 1):
-        m = (freqs >= _BAND_EDGES[i]) & (freqs < _BAND_EDGES[i + 1])
-        out[i] = float(mag[m].sum())
+    if _NATIVE is not None:
+        return np.asarray(_NATIVE.band_energies(x.tolist(), int(sr)), dtype=np.float32)
+    win, n, ranges = _fft_plan(size, int(sr))
+    mag = np.abs(np.fft.rfft((x - x.mean()) * win, n=n))
+    out = np.empty(len(ranges), dtype=np.float32)
+    for i, (lo, hi) in enumerate(ranges):
+        out[i] = float(mag[lo:hi].sum()) if hi > lo else 0.0
     return out
 
 
@@ -206,8 +253,8 @@ class EchoGuard:
                     if len(self._residuals) > _FLOOR_WINDOW:
                         del self._residuals[:-_FLOOR_WINDOW]
                     if len(self._residuals) >= _WARMUP:
-                        self._floor = float(np.percentile(self._residuals, _FLOOR_Q))
-                        self._head = float(np.percentile(self._residuals, _HEAD_Q))
+                        self._floor = _percentile(self._residuals, _FLOOR_Q)
+                        self._head = _percentile(self._residuals, _HEAD_Q)
                 self._run = 0
                 return False
             if not self._hist:
@@ -216,25 +263,42 @@ class EchoGuard:
 
             t = time.monotonic() if when is None else when
             bands = band_energies(pcm, sr)
-            total = float(bands.sum())
+            b_list = bands.tolist()
+            total = sum(b_list)
             if total <= 1e-9:
                 return False
 
             # Find the recent output slice that best explains this block, and
             # subtract as much of it as fits. What is left over is whatever the
             # microphone heard that we did not play.
-            best_res, best_level = 1.0, 0.0
-            for ts, ref, ref_level in self._hist:
-                if ts > t or t - ts > _HISTORY_S:
-                    continue
-                denom = float(np.dot(ref, ref))
-                if denom < 1e-12:
-                    continue
-                alpha = max(0.0, float(np.dot(bands, ref)) / denom)
-                residual = np.maximum(bands - alpha * ref, 0.0)
-                ratio = float(residual.sum()) / total
-                if ratio < best_res:
-                    best_res, best_level = ratio, ref_level
+            if _NATIVE is not None:
+                best_res, best_level = _NATIVE.best_echo_residual(
+                    b_list,
+                    [h[1].tolist() for h in self._hist],
+                    [h[2] for h in self._hist],
+                    [h[0] for h in self._hist],
+                    float(t),
+                    float(_HISTORY_S),
+                )
+            else:
+                best_res, best_level = 1.0, 0.0
+                for ts, ref, ref_level in self._hist:
+                    if ts > t or t - ts > _HISTORY_S:
+                        continue
+                    r_list = ref.tolist()
+                    denom = sum(rv * rv for rv in r_list)
+                    if denom < 1e-12:
+                        continue
+                    dot = sum(bv * rv for bv, rv in zip(b_list, r_list))
+                    alpha = dot / denom if dot > 0.0 else 0.0
+                    res_sum = 0.0
+                    for bv, rv in zip(b_list, r_list):
+                        d = bv - alpha * rv
+                        if d > 0.0:
+                            res_sum += d
+                    ratio = res_sum / total
+                    if ratio < best_res:
+                        best_res, best_level = ratio, ref_level
             self._last_sim = 1.0 - best_res
 
             # Nothing in the window explained it at all — that is not our sound.
@@ -272,8 +336,8 @@ class EchoGuard:
             if len(self._residuals) > _FLOOR_WINDOW:
                 del self._residuals[:-_FLOOR_WINDOW]
             if len(self._residuals) >= _WARMUP:
-                self._floor = float(np.percentile(self._residuals, _FLOOR_Q))
-                self._head = float(np.percentile(self._residuals, _HEAD_Q))
+                self._floor = _percentile(self._residuals, _FLOOR_Q)
+                self._head = _percentile(self._residuals, _HEAD_Q)
             if warming:
                 return False
 

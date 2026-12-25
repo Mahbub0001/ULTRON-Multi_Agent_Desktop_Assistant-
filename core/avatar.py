@@ -34,6 +34,11 @@ from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF, QRadialGradie
 
 from core.avatar_mesh import JAW_MAX, JAW_PIVOT, get_head_mesh
 
+try:
+    import ultron_native as _NATIVE
+except Exception:
+    _NATIVE = None
+
 # Perspective camera distance in head-half-heights. Large enough that the nose
 # does not balloon, small enough to keep a sense of depth.
 _CAM_D = 4.6
@@ -154,6 +159,19 @@ class HoloAvatar:
 
         n = self._v0.shape[0]
         self._v = np.empty((n, 3), dtype=np.float32)
+        self._rot = np.empty((3, 3), dtype=np.float32)
+        # Pre-flattened views for the optional Rust native path (ultron_native).
+        if _NATIVE is not None:
+            self._v0_flat = self._v0.astype(np.float32).ravel().tolist()
+            self._n0_flat = self._n0.astype(np.float32).ravel().tolist()
+            self._jaw_list = self._jaw.astype(np.float32).tolist()
+            self._brow_list = self._brow_w.astype(np.float32).tolist()
+            self._lips_list = self._lips_w.astype(np.float32).tolist()
+            self._fa_list = self._fa.astype(np.intp).tolist()
+            self._fb_list = self._fb.astype(np.intp).tolist()
+            self._fc_list = self._fc.astype(np.intp).tolist()
+            self._fgroup_list = self._fgroup.astype(np.float32).tolist()
+            self._fade_list = self._fade.astype(np.float32).tolist()
 
         self._t = 0.0
         self._sway = 0.0           # integrated sway phase — see step()
@@ -458,13 +476,37 @@ class HoloAvatar:
 
         cy, sy = math.cos(self._yaw), math.sin(self._yaw)
         cp, sp = math.cos(self._pitch), math.sin(self._pitch)
-        m = np.array([
-            [cy, 0.0, sy],
-            [sp * sy, cp, -sp * cy],
-            [-cp * sy, sp, cp * cy],
-        ], dtype=np.float32)
+        m = self._rot
+        m[0, 0] = cy;        m[0, 1] = 0.0; m[0, 2] = sy
+        m[1, 0] = sp * sy;   m[1, 1] = cp;  m[1, 2] = -sp * cy
+        m[2, 0] = -cp * sy;  m[2, 1] = sp;  m[2, 2] = cp * cy
 
         return v @ m.T, self._n0 @ m.T
+
+    def _pose_project(self, cx: float, cy: float, r: float):
+        """Pose and perspective-project the head mesh, delegating to Rust if built."""
+        if _NATIVE is not None:
+            vf, nf, xs, ys = _NATIVE.pose_and_project(
+                self._v0_flat, self._n0_flat, self._jaw_list,
+                self._brow_list, self._lips_list,
+                (float(self._lip_c[0]), float(self._lip_c[1])),
+                (float(JAW_PIVOT[0]), float(JAW_PIVOT[1]), float(JAW_PIVOT[2])),
+                float(JAW_MAX), float(_BROW_LIFT),
+                float(self._brow), float(self._wide), float(self._mouth),
+                float(self._yaw), float(self._pitch),
+                float(_CAM_D), float(cx), float(cy), float(r),
+            )
+            return (
+                np.asarray(vf, dtype=np.float32).reshape(-1, 3),
+                np.asarray(nf, dtype=np.float32).reshape(-1, 3),
+                np.asarray(xs, dtype=np.float32),
+                np.asarray(ys, dtype=np.float32),
+            )
+        verts, norms = self._pose()
+        w = _CAM_D - verts[:, 2]
+        np.maximum(w, 0.35, out=w)
+        k = (_CAM_D / w) * r
+        return verts, norms, cx + verts[:, 0] * k, cy - verts[:, 1] * k
 
     # ── rendering ───────────────────────────────────────────────────────────
 
@@ -487,7 +529,7 @@ class HoloAvatar:
         if bg is None:
             bg = QColor(0, 0, 0)
         amp = self._glow
-        verts, norms = self._pose()
+        verts, norms, xs, ys = self._pose_project(cx, cy, r)
 
         # ── aura ────────────────────────────────────────────────────────────
         ar = r * 1.95
@@ -499,21 +541,21 @@ class HoloAvatar:
         p.setBrush(QBrush(grad))
         p.drawEllipse(QRectF(cx - ar, cy - ar, ar * 2, ar * 2))
 
-        # ── project ─────────────────────────────────────────────────────────
-        w = _CAM_D - verts[:, 2]
-        np.maximum(w, 0.35, out=w)
-        k = (_CAM_D / w) * r
-        xs = cx + verts[:, 0] * k
-        ys = cy - verts[:, 1] * k
-
         if self.shaded:
             self._paint_surface(p, xs, ys, norms, verts, primary, bg, amp)
         self._paint_wire(p, xs, ys, norms, verts, primary, bg, amp)
         self._paint_features(p, xs, ys, norms, r, primary, accent, bg, amp)
 
-    def _paint_surface(self, p: QPainter, xs, ys, norms, verts,
-                       primary: QColor, bg: QColor, amp: float) -> None:
-        """Fill the camera-facing triangles so the head reads as a lit volume."""
+    def _surface_geometry(self, xs, ys, norms, verts, amp: float):
+        """Compute back-face-culled, group+depth-sorted triangles and shade indices."""
+        if _NATIVE is not None:
+            return _NATIVE.surface_triangles(
+                verts.ravel().tolist(), norms.ravel().tolist(),
+                xs.tolist(), ys.tolist(),
+                self._fa_list, self._fb_list, self._fc_list,
+                self._fgroup_list, self._fade_list,
+                float(amp), _LUT_N,
+            )
         a, b, c = self._fa, self._fb, self._fc
 
         # Flat normals, taken from each triangle's own posed geometry — NOT the
@@ -534,7 +576,7 @@ class HoloAvatar:
                       - (xs[c] - xs[a]) * (ys[b] - ys[a]))
         vis = np.flatnonzero((nz > 0.015) & (area > 3.0))
         if vis.size == 0:
-            return
+            return [], []
         fn = fn[vis]
         nz = nz[vis]
 
@@ -553,8 +595,6 @@ class HoloAvatar:
 
         idx = np.clip((bright * _LUT_N).astype(np.int32), 0, _LUT_N - 1)
 
-        # Far facets first: the neck passes behind the jaw and the head is not
-        # convex around the chin.
         # Sort far-to-near, but group first: neck facets all draw before head
         # facets, because the two meshes interpenetrate and a pure depth sort
         # interleaves them into a torn seam.
@@ -562,6 +602,14 @@ class HoloAvatar:
         order = np.argsort(self._fgroup[vis] * 1000.0 + fz, kind="stable")
         tris = np.stack([ax, ay, bx, by, cxx, cyy], axis=1)[order].tolist()
         shade = idx[order].tolist()
+        return tris, shade
+
+    def _paint_surface(self, p: QPainter, xs, ys, norms, verts,
+                       primary: QColor, bg: QColor, amp: float) -> None:
+        """Fill the camera-facing triangles so the head reads as a lit volume."""
+        tris, shade = self._surface_geometry(xs, ys, norms, verts, amp)
+        if not tris:
+            return
         lut = self._lut(bg, primary)
 
         # Aliased fills: adjacent antialiased polygons leave hairline seams, and
