@@ -36,7 +36,7 @@ DEFAULT_PROVIDERS: list[dict[str, Any]] = [
         "kind": "gemini",
         "base_url": "https://generativelanguage.googleapis.com",
         "default_model": "gemini-2.5-flash",
-        "models": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
+        "models": ["gemini-2.5-flash", "gemini-2.5-pro"],
         "requires_key": True,
         "enabled": True,
         "description": "Primary voice & multimodal engine (Gemini Live + REST).",

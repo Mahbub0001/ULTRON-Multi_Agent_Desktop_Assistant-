@@ -819,16 +819,34 @@ def _encode_jpeg(img, max_width: int = 1280, quality: int = 80) -> bytes:
     return buf.getvalue()
 
 
+_LAST_ANALYZE_CACHE: tuple[float, int, str, str] | None = None
+_ANALYZE_TTL_S = 3.0
+
+
 def _screen_analyze(window_title: str = "") -> str:
     """Analyze current screen or window using Gemini Vision, detect interactive UI elements,
     cache them in _LAST_SCREEN_ELEMENTS with accurate pixel coordinates, and return a summary."""
-    global _LAST_SCREEN_ELEMENTS
+    global _LAST_SCREEN_ELEMENTS, _LAST_ANALYZE_CACHE
 
     if window_title:
         focused = _focus_window(window_title)
         if not focused.startswith("Focused window:"):
             return focused
-        time.sleep(0.3)
+        time.sleep(0.15)
+
+    try:
+        from core.universal_operator import get_active_window
+        act_ctx = get_active_window()
+        now = time.monotonic()
+        if (
+            _LAST_ANALYZE_CACHE is not None
+            and (now - _LAST_ANALYZE_CACHE[0]) < _ANALYZE_TTL_S
+            and _LAST_ANALYZE_CACHE[1] == act_ctx.hwnd
+            and _LAST_ANALYZE_CACHE[2] == act_ctx.title
+        ):
+            return _LAST_ANALYZE_CACHE[3]
+    except Exception:
+        act_ctx = None
 
     api_key = _get_api_key()
     if not api_key:
@@ -917,7 +935,14 @@ def _screen_analyze(window_title: str = "") -> str:
         _LAST_SCREEN_ELEMENTS = elements
         active = _active_window().replace("Active Window: ", "").strip()
         win_info = f" in '{active}'" if active and active != "Could not determine active window." else ""
-        return f"Detected {len(elements)} UI elements{win_info}:\n" + "\n".join(summary_lines)
+        summary = (
+            f"Detected {len(elements)} UI elements{win_info}:\n"
+            + "\n".join(summary_lines)
+            + "\n(Act directly on these coordinates now; do NOT call screen_analyze again on this unchanged window.)"
+        )
+        if act_ctx is not None:
+            _LAST_ANALYZE_CACHE = (time.monotonic(), act_ctx.hwnd, act_ctx.title, summary)
+        return summary
 
     except Exception as e:
         print(f"[ComputerControl] [!] screen_analyze failed: {e}")

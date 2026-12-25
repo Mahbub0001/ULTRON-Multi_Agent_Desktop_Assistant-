@@ -115,13 +115,13 @@ REASONING = "reasoning"  # structured task planning — REST text models
 LIVE = "live"
 
 _LADDERS = {
-    FAST: ("gemini-2.5-flash-lite", "gemini-2.5-flash", LIVE),
-    SMART: ("gemini-2.5-flash", "gemini-2.5-flash-lite", LIVE),
-    # Grounded search needs response.candidates[...].grounding_metadata, which a
-    # Live turn does not produce. REST only, and it says so rather than silently
-    # returning an answer with no sources behind it.
-    SEARCH: ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"),
-    REASONING: ("gemini-2.5-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"),
+    # Verified live: gemini-2.5-flash = ~0.84s with warm client.
+    # Dead/unstable models (2.5-flash-lite=404, flash-latest=504, 3.8-flash=503)
+    # are removed from front rungs so side calls stop paying wasted round-trips.
+    FAST: ("gemini-2.5-flash", LIVE),
+    SMART: ("gemini-2.5-flash", LIVE),
+    SEARCH: ("gemini-2.5-flash",),
+    REASONING: ("gemini-2.5-flash", "gemini-3.8-flash", LIVE),
 }
 
 # The Live model to use for one-shot calls. main.py owns the real one; this is
@@ -176,13 +176,17 @@ _cached_key: str | None = None
 # reaching the model that could actually answer. Remembering that for a few
 # minutes turns the ladder from a cost into a saving.
 _COOLDOWN_SECONDS = 300
+_DEAD_COOLDOWN_SECONDS = 3600
+_TRANSIENT_COOLDOWN_SECONDS = 120
 _cooldown: dict[str, float] = {}
 _cool_lock = threading.Lock()
+_clients: dict[tuple[str, int], object] = {}
+_clients_lock = threading.Lock()
 
 
-def _cool(model: str) -> None:
+def _cool(model: str, seconds: int = _COOLDOWN_SECONDS) -> None:
     with _cool_lock:
-        _cooldown[model] = time.monotonic() + _COOLDOWN_SECONDS
+        _cooldown[model] = time.monotonic() + seconds
 
 
 def _cooling(model: str) -> bool:
@@ -209,18 +213,27 @@ def api_key(refresh: bool = False) -> str:
 
 
 def client(timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = ""):
-    """A configured genai.Client with a deadline on it. Raises if there is no
-    key, because a caller that cannot work without one should say so."""
+    """A cached genai.Client with connection reuse and an explicit deadline."""
     from google import genai
     from google.genai import types as gtypes
 
     key = key or api_key()
     if not key:
         raise RuntimeError("no Gemini API key is configured")
-    return genai.Client(
-        api_key=key,
-        http_options=gtypes.HttpOptions(timeout=max(MIN_TIMEOUT_MS, int(timeout_ms))),
-    )
+    t_ms = max(MIN_TIMEOUT_MS, int(timeout_ms))
+    cache_key = (key, t_ms)
+    with _clients_lock:
+        existing = _clients.get(cache_key)
+        if existing is not None:
+            return existing
+        cl = genai.Client(
+            api_key=key,
+            http_options=gtypes.HttpOptions(timeout=t_ms),
+        )
+        if len(_clients) > 8:
+            _clients.clear()
+        _clients[cache_key] = cl
+        return cl
 
 
 class _Reply:
@@ -405,9 +418,17 @@ def call(contents, tier: str = FAST, config=None,
         except Exception as e:
             msg = str(e)
             if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
-                _cool(model)
-                print(f"[Gemini] {model}: out of quota — skipping it for "
-                      f"{_COOLDOWN_SECONDS // 60} minutes")
+                _cool(model, _COOLDOWN_SECONDS)
+                print(f"[Gemini] {model}: out of quota — skipping for "
+                      f"{_COOLDOWN_SECONDS // 60}m")
+            elif "404" in msg or "NOT_FOUND" in msg:
+                _cool(model, _DEAD_COOLDOWN_SECONDS)
+                print(f"[Gemini] {model}: unavailable (404) — skipping for "
+                      f"{_DEAD_COOLDOWN_SECONDS // 60}m")
+            elif any(tok in msg for tok in ("503", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED")):
+                _cool(model, _TRANSIENT_COOLDOWN_SECONDS)
+                print(f"[Gemini] {model}: transient outage — skipping for "
+                      f"{_TRANSIENT_COOLDOWN_SECONDS // 60}m")
             else:
                 print(f"[Gemini] {model}: {type(e).__name__}: {msg[:140]}")
     return None
