@@ -17,8 +17,12 @@ Registry entries are plain dicts, so adding a game is one line.
 """
 from __future__ import annotations
 
+import io
+import json
 import os
+import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -58,6 +62,66 @@ _GAME_PROCESS: dict[str, list[str]] = {
     "fortnite":  ("fortniteclient-win64",),
     "steam":     ("steam",),
 }
+
+_auto_stop = threading.Event()
+_auto_lock = threading.Lock()
+_auto_thread: threading.Thread | None = None
+
+
+def _auto_play_visual_game(game: str, max_steps: int = 20, stop_event: threading.Event | None = None) -> str:
+    """Generic turn-based visual game loop powered by fast JPEG Gemini Flash grounding."""
+    import pyautogui
+    from core import gemini
+    from google.genai import types as gtypes
+
+    moves = 0
+    goal = game or "the active turn-based game on screen"
+    for _ in range(max(1, min(40, int(max_steps)))):
+        if stop_event and stop_event.is_set():
+            return f"Stopped auto-play after {moves} move(s)."
+        shot = pyautogui.screenshot()
+        w, h = shot.size
+        scale = min(1.0, 1280.0 / max(1, w))
+        small = shot.resize((int(w * scale), int(h * scale))) if scale < 1.0 else shot
+        buf = io.BytesIO()
+        small.convert("RGB").save(buf, format="JPEG", quality=80)
+        prompt = (
+            f"You are playing {goal}. Analyze the current frame and pick the BEST next legal move "
+            "if it is our turn. Return ONLY JSON: "
+            '{"status":"move|wait|won|lost|draw|no_game","box_2d":[ymin,xmin,ymax,xmax],"note":"short"}. '
+            "box_2d is normalized 0..1000 around the exact clickable cell/button for our move. "
+            'If waiting for opponent/animation return {"status":"wait","note":"..."}. '
+            'If game ended return won/lost/draw.'
+        )
+        resp = gemini.call(
+            [gtypes.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), prompt],
+            tier=gemini.FAST, timeout_ms=10_000,
+        )
+        if not resp or not (resp.text or "").strip():
+            return f"Stopped after {moves} move(s): vision returned no response."
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", resp.text.strip())
+        try:
+            data = json.loads(raw)
+        except Exception:
+            return f"Stopped after {moves} move(s): could not parse game decision."
+        status = str(data.get("status", "")).lower().strip()
+        if status in ("won", "lost", "draw"):
+            return f"Game finished ({status}) after {moves} move(s)."
+        if status == "no_game":
+            return "Error: No playable game detected on screen."
+        if status == "wait":
+            time.sleep(0.45)
+            continue
+        box = data.get("box_2d")
+        if not (isinstance(box, list) and len(box) == 4):
+            return f"Stopped after {moves} move(s): no valid move coordinates."
+        y1, x1, y2, x2 = [float(v) for v in box]
+        cx = min(w - 1, max(0, int((x1 + x2) * w / 2000)))
+        cy = min(h - 1, max(0, int((y1 + y2) * h / 2000)))
+        pyautogui.click(cx, cy)
+        moves += 1
+        time.sleep(0.55)
+    return f"Completed {moves} auto-play move(s) for {goal}."
 
 
 # ---------------------------------------------------------------------------
@@ -378,7 +442,43 @@ def game_control(parameters: dict, response=None, player=None,
             target_game = entry.get("title") if entry else game
             return _look_game(target_game)
 
-        return (f"Unknown action '{action}'. Valid: play, stop, list, click, press, type, configure, look.")
+        # ---- autonomous Tic Tac Toe (OpenCV + Minimax) ------------------
+        if action == "play_tictactoe":
+            from actions.tictactoe_player import play_tictactoe_loop
+            until_win = bool(parameters.get("until_win", False))
+            max_rounds = int(parameters.get("max_rounds", 8))
+            _auto_stop.clear()
+            log_fn = (lambda msg: player.write_log(msg)) if player and hasattr(player, "write_log") else None
+            return play_tictactoe_loop(
+                until_win=until_win,
+                max_rounds=max_rounds,
+                stop_event=_auto_stop,
+                log_fn=log_fn,
+            )
+
+        # ---- generic autonomous turn-based visual game loop -------------
+        if action == "auto_play":
+            if "tic" in game.lower() and "tac" in game.lower():
+                from actions.tictactoe_player import play_tictactoe_loop
+                _auto_stop.clear()
+                return play_tictactoe_loop(
+                    until_win=bool(parameters.get("until_win", False)),
+                    max_rounds=int(parameters.get("max_rounds", 8)),
+                    stop_event=_auto_stop,
+                )
+            _auto_stop.clear()
+            return _auto_play_visual_game(
+                game=game,
+                max_steps=int(parameters.get("max_steps", 20)),
+                stop_event=_auto_stop,
+            )
+
+        # ---- stop autonomous game loop ----------------------------------
+        if action == "stop_auto":
+            _auto_stop.set()
+            return "Stopped autonomous gameplay."
+
+        return (f"Unknown action '{action}'. Valid: play, stop, list, click, press, type, configure, look, play_tictactoe, auto_play, stop_auto.")
 
     except Exception as e:
         return f"game_control failed: {e}"
@@ -387,21 +487,32 @@ def game_control(parameters: dict, response=None, player=None,
 TOOL = {
     "name": "game_control",
     "description": (
-        "Launch, stop, configure, and control games & in-game interfaces. Actions: "
-        "play (deep-link Roblox experiences directly into client, launch Steam games, "
-        "or open game executables), stop (kill game process), list (show game library), "
-        "click (visually find and click in-game menu/button e.g. Play, Settings, Resume), "
-        "press (send in-game keys e.g. esc, space, f11), type (type in-game chat/inputs), "
-        "configure (toggle fullscreen, pause menu, chat), look (inspect active game screen "
-        "with vision and describe menu/HUD/state). Works across Roblox, Steam, Minecraft, and any PC game."
+        "Launch, stop, configure, and autonomously play games. Actions: "
+        "play (launch Roblox/Steam/PC games), stop (kill game process), list (show library), "
+        "click (visually click in-game button), press (send key), type (chat/input), "
+        "configure (fullscreen, menu, chat), look (inspect game screen), "
+        "play_tictactoe (fast optimal local OpenCV + Minimax auto-player that plays continuously until game end or win), "
+        "auto_play (generic autonomous visual turn-based game loop), stop_auto (stop auto-play immediately)."
     ),
     "parameters": {
         "type": "OBJECT",
         "properties": {
             "action": {
                 "type": "STRING",
-                "enum": ["play", "stop", "list", "click", "press", "type", "configure", "look"],
+                "enum": ["play", "stop", "list", "click", "press", "type", "configure", "look", "play_tictactoe", "auto_play", "stop_auto"],
                 "description": "What to do.",
+            },
+            "until_win": {
+                "type": "BOOLEAN",
+                "description": "For play_tictactoe/auto_play: restart and keep playing rounds until winning or stopped.",
+            },
+            "max_rounds": {
+                "type": "INTEGER",
+                "description": "Max rounds for play_tictactoe when until_win=true (default 8).",
+            },
+            "max_steps": {
+                "type": "INTEGER",
+                "description": "Max moves for auto_play (default 20).",
             },
             "game": {
                 "type": "STRING",
