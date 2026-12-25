@@ -1,204 +1,127 @@
-# 🤖 ULTRON v2.0.0 — Enterprise Multi-Agent Desktop AI OS
-### React Enterprise Studio • Hybrid Python + Rust Backend • Custom Parallel Agents • FreeLLMAPI & Multi-Provider Vault
-Powered by **Gemini Live API**, **FreeLLMAPI**, **OpenAI / OpenRouter / Groq / Anthropic / Ollama**, and **`ultron_native` (Rust)**
+# ULTRON v2.0.0 — Enterprise Multi-Agent AI Desktop Operating System
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
-[![React 19 + TS](https://img.shields.io/badge/UI-React%2019%20%2B%20TypeScript-00d4ff.svg)](frontend/)
-[![Hybrid Rust](https://img.shields.io/badge/backend-Python%20%2B%20Rust-ff6b00.svg)](native/ultron_native/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg)](#-quick-start)
+**Autonomous Multi-Agent Desktop & Mobile AI OS** featuring a **React 19 + TypeScript Enterprise Studio**, **Hybrid Python + Rust (`ultron_native`) Backend**, **Canonical Holographic 3D Viseme Avatar**, **Unlimited Custom Parallel Agents**, **FreeLLMAPI & Multi-Provider Encrypted Vault**, **Gemini Live Real-Time Voice**, **DAG Workflow Automation**, **RBAC Security**, **Observability & Audit Logs**, **Plugin Marketplace**, and **Wireless Android ADB Control**.
 
-> **What's New in v2.0.0:**
-> - **React Enterprise Studio UI** (`frontend/`): Clean, responsive, customizable themes (Obsidian, Midnight, Slate, Light), custom accent colors, density/font scaling, panel toggles, and `Ctrl+K` command palette — served locally in a native desktop app window (`ui.py` bridge).
-> - **Iconic Holographic 3D Face**: Canonical MediaPipe low-poly cyan wireframe head with glowing orange irises, blink/gaze dynamics, live viseme lip-sync, `SPEAKING` status readout, and 33-bar waveform equalizer.
-> - **Unlimited Custom Agents & Parallel Execution**: Create/edit/duplicate/delete custom agents with per-agent persona, provider/model, tool RBAC allow-list, directory sandbox, private/shared memory, pause/resume/cancel/retry, parallel batch dispatch, concurrency limit (1–16), and Swarm Supervisor auto-splitting.
-> - **Multi-Provider & Encrypted Key Vault (incl. FreeLLMAPI)**: Fernet-encrypted local secret vault (`data/vault.enc`) with Google Gemini, **FreeLLMAPI** (`:3001/v1` / `:31415/v1` with `auto`, `auto:fast`, `auto:smart`, `auto:reliable`), OpenAI, OpenRouter, Groq, Anthropic Claude, Ollama, and custom OpenAI-compatible endpoints + fallback chain & connection tests.
-> - **Workflows & Automation Templates**: Reusable parallel DAG templates (`Research → Write Doc → Review`, `Parallel Code + Ops Audit`, `Design → Build → Document`) with `{{input}}` & `{{prev.<step>}}` interpolation.
-> - **Approval Center, Undo Stack, Observability & Audit Logs, Security/RBAC, and Plugin Marketplace UI**.
+[![Latest Release](https://img.shields.io/github/v/release/Mahbub0001/ULTRON-Multi_Agent_Desktop_Assistant-?color=00d4ff&label=Download%20Release)](https://github.com/Mahbub0001/ULTRON-Multi_Agent_Desktop_Assistant-/releases/latest)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![React 19 + TS](https://img.shields.io/badge/UI-React%2019%20%2B%20TypeScript-00d4ff?logo=react&logoColor=white)](frontend/)
+[![Hybrid Rust](https://img.shields.io/badge/backend-Python%20%2B%20Rust%20(PyO3)-ff6b00?logo=rust&logoColor=white)](native/ultron_native/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI%20%2B%20WebSocket-009688?logo=fastapi&logoColor=white)](dashboard/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](#-desktop-installation-windows)
 
 ---
 
-## 🌟 Overview
+## Download & Install (Windows Desktop)
 
-**ULTRON** is a state-of-the-art personal AI operating system designed for true digital autonomy. Powered natively by Google's **Gemini Live API**, ULTRON hears, sees, speaks, plans, and controls your computer and mobile phone in real-time with ultra-low latency.
+Grab the latest standalone desktop installer from **[GitHub Releases](https://github.com/Mahbub0001/ULTRON-Multi_Agent_Desktop_Assistant-/releases/latest)**:
 
-Unlike traditional voice wrappers, ULTRON features a **specialized resident Agent Department (Living Office)** — autonomous background agents that plan, write code, conduct deep research, execute system commands, and format executive documents independently while you converse naturally with the primary assistant.
-
-Equipped with a **software-rendered holographic 3D avatar with authentic viseme lip-sync**, **wireless Android phone control via ADB**, **native multi-drive file control**, **AI music generation & background playback**, and **zero-subscription privacy**, ULTRON transforms your PC into an intelligent command center.
-
----
-
-## ✨ Key Highlights
-
-| Feature | Capability |
-|---|---|
-| 🏢 **Agent Department (Living Office)** | 4 autonomous resident agents (**Alice**, **Bob**, **Carol**, **Dave**) with independent ReAct loops, system tools, and live HUD canvas |
-| 🎙️ **Real-Time Gemini Live Engine** | Streaming bi-directional audio conversation with natural interruptions and instant acknowledgment |
-| 🧭 **Verified Task Coordinator** | Carries a software goal through planning, tool use, state checks and recovery; preserves progress across restarts |
-| 🧑‍🎤 **Holographic 3D Viseme Avatar** | ~50 mouth shapes/sec derived from acoustic formants and transcripts; software-rendered with 0% GPU overhead |
-| 📱 **Wireless Android Phone Control** | Seamless Wi-Fi ADB control: flashlight, apps (WhatsApp, YouTube, Camera), volume, screenshot, and battery |
-| 📄 **Executive Document & Word Engine** | Automatic Markdown to `.docx` conversion with 24pt Navy titles, 16pt/13pt headings, bold bullets, and margins |
-| 📁 **Universal Multi-Drive File Controller** | Native C:, D:, and E: drive operations, fuzzy path resolution, and seamless application launching (VS Code, etc.) |
-| 👁️ **Visual Awareness** | On-demand screen capture and webcam vision piped directly into the multimodal Gemini Live stream |
-| 🎵 **Music Playback & AI Song Generation** | Stream original songs in the background via yt-dlp; generate new AI songs with `edge-tts`; full playback controls (pause, resume, stop, volume) |
-| 🎚️ **Push-to-Talk & Wake Word** | Global **Ctrl+Space** push-to-talk chord and local offline **"Hey Ultron"** wake-word detection |
-| 🔇 **Smart Self-Echo Guard** | Acoustic latency subtraction prevents ULTRON from answering its own voice without muting your microphone |
-| 🧠 **Persistent Long-Term Memory** | Infinite storage with token-budgeted prompt indexing and sub-millisecond local recall |
-| ↩️ **Universal Undo System** | Instant one-word rollback for file movements, creations, renames, and OS setting changes |
-| 📊 **Hardware Telemetry HUD** | Live CPU, RAM, GPU, and temperature telemetry with proactive system health alerts |
-
----
-
-## 🧭 Verified software tasks
-
-For a request with several dependent steps, ULTRON starts a background task and
-keeps the complete goal, recent conversation, current app and previous tool
-outcomes together. The planner chooses one action at a time from the available
-tools. State-changing actions need a separate check of the resulting file, app
-state or page content before the task can report completion. An uncertain send,
-publish or other side effect is not automatically repeated, including after a
-restart. The user can ask for task status, cancel it, or resume a waiting task.
-
-Task progress and working context are stored locally in `data/tasks/state.json`.
-The coordinator handles software workflows only and can still ask for a missing
-target or report when an app offers no reliable way to verify the result.
-
-The default response language is Bengali (`response_language` in configuration).
-Short foreign speech transcriptions do not request a language change. Excel data
-entry uses `new_workbook`, `create_table`, `write_range` and `clear_table`, with
-cell read-back and real Excel Table dimensions. `format_table` only styles existing
-data. Desktop controls verify focus and window state; visual clicks use fresh
-observations, and DOM interactions reject ambiguous matches.
-
----
-
-## 🏢 The Agent Department (Agent Town)
-
-ULTRON houses a dedicated department of specialized autonomous agents who live in the **Living Office** drawer. They run in background threads, execute real system tools, collaborate on subtasks, and persist their work history.
-
-```
-                  ┌───────────────────────────────┐
-                  │       ULTRON CORE HUD         │
-                  │   (Primary Voice & Vision)    │
-                  └───────────────┬───────────────┘
-                                  │ Intelligent Delegation
-       ┌──────────────────────────┼──────────────────────────┐
-       ▼                          ▼                          ▼
-🔬 ALICE                  💻 BOB                     ⚙️ CAROL
-Senior Research Analyst   Lead Software Architect    System Operations
-• Deep Web & arXiv        • Python / JS / C++        • Windows Telemetry
-• Fact-checking           • Script Automation        • Process Control
-• Data Synthesis          • Debugging & Testing      • File Automation
-       └──────────────────────────┬──────────────────────────┘
-                                  ▼
-                            📝 DAVE
-                   Communications Specialist
-                   • Executive .docx Reports
-                   • Technical Documentation
-                   • Structured Summaries
-```
-
-### Resident Agents Roster:
-- 🔬 **Alice (Senior Research Analyst):** Specializes in deep web research, arXiv preprints, technical benchmarks, and evidence-backed synthesis.
-- 💻 **Bob (Lead Software Architect & Developer):** Handles code authoring, automation scripts, test suites, architecture design, syntax verification via Python AST, and surgical file editing with a professional 10-iteration ReAct loop.
-- ⚙️ **Carol (System Operations Specialist):** Manages Windows OS telemetry, background task monitoring, multi-drive operations, and system automation.
-- 📝 **Dave (Creative & Communications Specialist):** Crafts structured Word documents, executive summaries, formatted reports, and documentation.
-
-> 💡 **Intelligent Auto-Delegation:** You don't even need to name an agent! Say *"Research the latest advancements in quantum computing"* and ULTRON automatically routes the task to Alice. Say *"Write a python calculator script"* and Bob immediately gets to work.
-
----
-
-## 🎵 Music Playback & AI Song Generation
-
-ULTRON has a full-featured music engine with zero browser popups:
-
-| Intent | Voice Command | What Happens |
+| Package | Best For | Size |
 |---|---|---|
-| **Play original song** | *"Tum Hi Ho play karo"* / *"Shape of You banaow"* | yt-dlp streams the original audio in the background silently |
-| **Generate AI song** | *"Amar jonno ekta gaan banao"* / *"AI diye gaan create koro"* | edge-tts synthesizes and plays a new original AI song |
-| **Pause** | *"Gaan ta pause koro"* | `music_singer(action='pause')` |
-| **Resume** | *"Chalao"* / *"Resume koro"* | `music_singer(action='resume')` |
-| **Stop** | *"Band koro"* / *"Stop koro"* | `music_singer(action='stop')` |
-| **Volume** | *"Volume 60 koro"* | `music_singer(action='volume', level=60)` |
+| **`ultron_nibir.exe`** (Inno Setup Installer) | Recommended 1-click Windows setup wizard with Desktop/Start Menu shortcuts & uninstaller | ~270 MB |
+| **`ULTRON-v2.0.0-windows-x64.zip`** | Portable version — extract anywhere and run `Install-ULTRON.bat` or `ULTRON.exe` | ~400 MB |
 
-Songs are cached locally in `data/music_cache/` so repeated plays are instant.
+> **Zero leaked secrets:** Release builds ship with sanitized configuration templates only. Enter your own API keys inside **Providers & Keys** after launch — they are encrypted locally via Fernet (`data/vault.enc`).
 
 ---
 
-## 📱 Wireless Android Phone Control
+## Overview
 
-Phone navigation, quick controls, file transfer, alarms, routines and opt-in
-battery/notification alerts are available through the Android plugin. The
-optional native **ULTRON Phone** companion adds Unicode typing, accessibility
-control and notification reading/direct reply. See the complete
-[phone setup and feature guide](docs/android-phone.md).
+**ULTRON** is an enterprise-grade personal AI operating system built for real-time voice interaction, desktop & browser automation, and **parallel multi-agent execution**.
 
-Control your Android smartphone wirelessly over local Wi-Fi without picking it up:
-
-### Setup Guide:
-1. **Enable Developer Options:** On your phone, go to **Settings → About Phone** and tap **Build Number** 7 times.
-2. **Enable Wireless Debugging:** Go to **Settings → System / Developer Options** and turn ON **Wireless Debugging**.
-3. **Pair the computer:** Tap **Pair device with pairing code** and note the pairing address/port.
-4. **Pair and connect via ADB:** Use the pairing dialog's port for `adb pair`, then the separate address/port shown on the main Wireless Debugging screen for `adb connect`:
-   ```bash
-   adb pair <phone_ip>:<pairing_port>
-   adb connect <phone_ip>:<debugging_port>
-   ```
-   Enter the phone's pairing code when prompted. Ports can change; do not assume 5555.
-5. **Save Phone IP in ULTRON:**
-   Open Android Phone Control plugin settings and save the complete `IP:debugging_port`. You can also select a USB ADB serial; exactly one authorized device is auto-selected when no target is configured.
-
-### Example Voice Commands:
-- *"Phone er flashlight on koro"* / *"Flashlight off koro"*
-- *"WhatsApp open koro phone e"* / *"YouTube open koro phone e"*
-- *"Phone er volume baraw"* / *"Phone mute koro"*
-- *"Phone er battery koto?"*
-- *"Phone er screenshot nao"* (saves directly to `screenshots/`)
-- *"Phone lock koro"*
+Unlike single-prompt chatbots or static voice wrappers, ULTRON combines:
+- A **React 19 + TypeScript Command Center** with customizable themes, density, panel toggles, and a `Ctrl+K` command palette.
+- A **Hybrid Python + Rust backend** where CPU-bound audio echo suppression and 3D avatar projection/shading hot paths run in compiled Rust (`ultron_native`, PyO3) with automatic pure-Python fallback.
+- An **unlimited Custom Agent Builder** that lets you create dedicated specialist agents with custom prompts, LLM providers (including **FreeLLMAPI**), tool allow-lists, directory sandboxes, and parallel worker queues.
+- A **Multi-Provider LLM Router & Fernet-Encrypted Secret Vault** so you can switch between Gemini, FreeLLMAPI, OpenAI, OpenRouter, Groq, Anthropic Claude, Ollama, or any custom OpenAI-compatible server with automatic fallback.
 
 ---
 
-## 📄 Professional Word & Document Formatting
+## Key Features
 
-ULTRON features a built-in document processor powered by `python-docx` and Windows COM:
-- **Instant Markdown to Word:** Converts any research summary, paper, or text into a polished `.docx` document with one command.
-- **Executive Typography:** Formatted with centered 24pt Navy titles, 16pt / 13pt bold headings, 1.15 line spacing, and native bullet lists with bold lead-in tags (no raw asterisks).
-- **Zero Keystroke Flakiness:** Documents are generated programmatically with 100% precision and launched directly into Microsoft Word.
+| Module | What It Delivers |
+|---|---|
+| **React Enterprise Studio UI** | Responsive desktop app window (`ui.py` bridge) with 4 themes (Obsidian, Midnight, Slate, Light), custom accent colors, compact/comfortable density, font scaling, configurable panels, and `Ctrl+K` command palette |
+| **Holographic 3D Viseme Avatar** | Canonical MediaPipe low-poly cyan wireframe head rendered from `core/face_model.obj` with glowing orange irises, blink/gaze saccades, live viseme lip-sync, `SPEAKING` status readout, and 33-bar waveform equalizer |
+| **Unlimited Custom Agents & Parallel Engine** | Create, edit, duplicate, and delete agents (`config/agents.json`). Per-agent persona, provider/model override, tool RBAC allow-list, directory sandbox, private/shared memory, pause/resume/cancel/retry, parallel batch dispatch, concurrency limit (`1–16`), file locking, and Swarm Supervisor auto-splitting |
+| **Multi-Provider Router & FreeLLMAPI** | Built-in support for **Google Gemini**, **FreeLLMAPI** (`:3001/v1` self-hosted & `:31415/v1` desktop app with `auto`, `auto:fast`, `auto:smart`, `auto:reliable`), **OpenAI**, **OpenRouter**, **Groq**, **Anthropic Claude**, **Ollama**, and custom OpenAI-compatible endpoints with fallback chain, 429 cooldowns, latency tests, and live model discovery |
+| **Encrypted Secret Vault** | Fernet (`AES-128-CBC + HMAC-SHA256`) local storage in `data/vault.enc` with masked UI previews and 1-click master key rotation |
+| **Workflows & Automation Templates** | Reusable parallel DAG workflows with `{{input}}` and `{{prev.<step_id>}}` interpolation. Ships with **Research → Write Doc → Review**, **Parallel Code + Ops Audit**, and **Design → Build → Document** |
+| **Human-in-the-Loop Approval Center** | Thread-safe approval queue for irreversible actions (`core/confirm.py`) plus 1-click rollback via the **Universal Undo Stack** (`core/undo.py`) |
+| **Observability & Audit Logs** | Append-only structured JSONL audit log (`data/audit/events.jsonl`) with KPI cards (events, error rate, avg latency, tokens), search/filters, and **JSON/CSV export** |
+| **Security & RBAC Sandbox** | Global and per-agent allowed directories, blocked shell regex patterns, risky tool guards, and paired phone session revocation |
+| **Plugins & Skills Marketplace UI** | Discover, enable/disable, configure (`PLUGIN_SETTINGS`), delete, and install AST-validated drop-in `.py` plugins without editing core code |
+| **Real-Time Gemini Live Voice & Vision** | Bi-directional streaming audio conversation with natural interruptions, push-to-talk (`Ctrl+Space`), offline **"Hey Ultron"** wake word, screen/webcam vision, and acoustic self-echo guard |
+| **Wireless Android Phone Control** | Wi-Fi ADB + optional native companion for flashlight, apps, volume, battery, screenshots, alarms, routines, Unicode typing, and notification direct replies |
+| **Desktop, Browser & Document Automation** | Playwright browser automation, Windows UIA desktop verification, multi-drive file controller (`C:`, `D:`, `E:`), Word `.docx` executive report generator, Excel table read-back, and background music playback |
 
 ---
 
-## ⚡ Quick Start
+## Multi-Provider & FreeLLMAPI Support
 
-### 1. Prerequisites
-- **Python:** 3.11, 3.12, 3.13, or 3.14
-- **Operating System:** Windows 10/11 (64-bit)
-- **Gemini API Key:** Free key from [Google AI Studio](https://aistudio.google.com/app/apikey)
-- **Microphone & Speakers**
+Open **Providers & Keys** in the React Studio UI to configure any combination of providers:
 
-### 2. Clone and Setup
+| Provider | Default Endpoint | Key Required | Notes |
+|---|---|---|---|
+| **Google Gemini** | `https://generativelanguage.googleapis.com` | Yes | Primary voice & multimodal engine (Gemini Live + REST) |
+| **FreeLLMAPI** | `http://localhost:3001/v1` or `http://127.0.0.1:31415/v1` | Yes (Unified key) | Quick presets for `auto`, `auto:fast`, `auto:smart`, `auto:reliable` |
+| **OpenAI** | `https://api.openai.com/v1` | Yes | `gpt-4o-mini`, `gpt-4o`, `gpt-4.1-mini`, `gpt-4.1` |
+| **OpenRouter** | `https://openrouter.ai/api/v1` | Yes | Free & paid multi-model routing |
+| **Groq** | `https://api.groq.com/openai/v1` | Yes | Ultra-fast inference |
+| **Anthropic Claude** | `https://api.anthropic.com/v1` | Yes | `claude-3-5-sonnet-latest`, `claude-3-5-haiku-latest` |
+| **Ollama (Local)** | `http://localhost:11434` | No | Fully offline local LLM execution |
+| **Custom OpenAI-Compatible** | Any URL (LM Studio, vLLM, Jan, LocalAI) | Optional | Add unlimited custom endpoints |
+
+---
+
+## Custom Agents & Parallel Workflows
+
+Default resident roster (fully editable and expandable with unlimited custom agents):
+- **Alice** — Senior Research Analyst (deep research, fact-checking, synthesis)
+- **Bob** — Software Architect & Developer (code investigation, surgical edits, syntax checks, testing)
+- **Carol** — System Ops & Automator (Windows operations, telemetry, file workflows)
+- **Dave** — Creative & Communications Specialist (executive reports, documentation, changelogs)
+
+**Swarm Supervisor Mode:** Describe a complex goal in the Command Center — ULTRON automatically splits it into independent subtasks and dispatches them in parallel across matching enabled agents.
+
+**DAG Workflows:** Build reusable templates where steps with no pending dependencies execute simultaneously across the worker pool with per-file resource locks to prevent conflicts.
+
+---
+
+## Quick Start (Run From Source)
+
+### Prerequisites
+- **Python** 3.11–3.14 (64-bit)
+- **Node.js** 18+ (only needed if modifying `frontend/`)
+- **OS:** Windows 10/11 (primary), macOS/Linux (core features)
+- **API Key:** Gemini key from [Google AI Studio](https://aistudio.google.com/app/apikey), or a **FreeLLMAPI** unified key, or local **Ollama**
+
+### 1. Clone & Install Dependencies
 ```bash
 git clone https://github.com/Mahbub0001/ULTRON-Multi_Agent_Desktop_Assistant-.git
 cd ULTRON-Multi_Agent_Desktop_Assistant-
 
-# Create an isolated Python environment (Windows)
 python -m venv .venv
-
-# Run the OS-aware environment installer (auto-installs all dependencies)
 .venv\Scripts\python.exe setup.py
 ```
 
-### 3. Configure API Key
-Copy the template and add your Gemini API key:
+### 2. Build the React Enterprise Studio (optional if already built)
 ```bash
-cp config/api_keys.example.json config/api_keys.json
+cd frontend
+npm install
+npm run build
+cd ..
 ```
-Edit `config/api_keys.json` with your key:
+
+### 3. Configure API Keys
+Copy `config/api_keys.example.json` to `config/api_keys.json` (or configure everything from the **Providers & Keys** UI after launch):
 ```json
 {
-    "gemini_api_key": "YOUR_GEMINI_API_KEY_HERE",
-    "os_system": "windows",
-    "user_name": "Sir",
-    "android_device_ip": ""
+  "gemini_api_key": "YOUR_GEMINI_API_KEY_HERE",
+  "os_system": "windows",
+  "user_name": "Your Name",
+  "response_language": "Bengali",
+  "android_device_ip": ""
 }
 ```
 
@@ -206,136 +129,76 @@ Edit `config/api_keys.json` with your key:
 ```bash
 .venv\Scripts\python.exe main.py
 ```
+On Windows, you can also run `run_jarvis.bat`.
 
-On Windows, `run_jarvis.bat` also uses the project's `.venv` when present.
-On macOS/Linux, use `.venv/bin/python` for the commands above.
-
-### Optional Rust subsystem
-
-`human-control-system` is a separate subsystem and is not needed to launch the
-Python assistant. Its Windows build needs Rust's MSVC toolchain, Visual Studio
-Build Tools with **Desktop development with C++**, a Windows SDK, and `protoc`.
-Use its helper to select the Visual Studio linker even when Git's `link.exe`
-appears first on PATH:
-
+### Optional: Build the Rust Native Accelerator (`ultron_native`)
 ```powershell
-.\human-control-system\cargo-windows.ps1 check --workspace
+.\scripts\build_native.ps1
 ```
-
-The helper reports missing build prerequisites before invoking Cargo. A complete
-workspace build also requires the subsystem's source modules to be present.
+Requires Rust stable MSVC toolchain and Visual Studio C++ Build Tools. If not built, ULTRON automatically falls back to pure Python with zero errors.
 
 ---
 
-## 🗂️ Project Architecture
-
-```
-ULTRON/
-├── main.py                      # Core event loop — Gemini Live session, audio I/O, viseme extraction
-├── ui.py                        # PyQt6 HUD — 3D avatar canvas, waveform, log panel, drawer
-├── setup.py                     # Cross-platform environment and dependency installer
-├── pyproject.toml               # PEP 517 build system metadata
-├── requirements.txt             # Pinned dependency list
-├── actions/                     # Modular capability tools (self-describing ACTION declarations)
-│   ├── agent_town.py            # Agent Department controller & Living Office UI drawer
-│   ├── music_singer.py          # Music playback engine & AI song generation (yt-dlp + edge-tts)
-│   ├── word_document.py         # Professional Word .docx generator & Markdown formatter
-│   ├── file_controller.py       # Multi-drive file operations (C:, D:, E:) with app launcher
-│   ├── web_search.py            # Grounded Google Search & DuckDuckGo research engine
-│   ├── screen_processor.py      # Real-time screen capture & webcam vision stream
-│   ├── system_monitor.py        # CPU, RAM, GPU, temperature telemetry engine
-│   ├── email_assistant.py       # IMAP/SMTP email reader, sender, and attachment handler
-│   ├── browser_control.py       # Playwright-based headless browser automation
-│   ├── open_app.py              # Application launcher (VS Code, Chrome, Spotify, etc.)
-│   ├── computer_control.py      # Desktop shortcuts, window management, focus control
-│   ├── reminder.py              # Scheduled reminders and alarms
-│   ├── youtube_video.py         # YouTube search and stream launcher
-│   ├── flight_finder.py         # Flight search and price tracking
-│   ├── background_monitor.py    # Proactive system event monitor
-│   └── ...                      # Weather, Game Updater, Send Message, etc.
-├── core/
-│   ├── agent_town.py            # Autonomous ReAct loop engine, tool execution, resident agents
-│   ├── prompt.txt               # System persona, dynamic instructions, and capability rules
-│   ├── avatar.py                # 3D holographic avatar software renderer (QPainter)
-│   ├── avatar_mesh.py           # MediaPipe facial geometry & rig calculations
-│   ├── face_model.obj           # Canonical 3D face mesh (MediaPipe)
-│   ├── viseme.py                # Dual-mode phonetic mouth shape synthesizer
-│   ├── echo.py                  # Self-calibrating acoustic echo cancellation
-│   ├── hotkey.py                # Global push-to-talk handler (Ctrl+Space)
-│   ├── undo.py                  # Universal action rollback manager
-│   ├── confirm.py               # Safety confirmation gate for critical actions
-│   └── action_loader.py         # Auto-discovery engine for modular action tools
-├── memory/
-│   ├── memory_manager.py        # Long-term knowledge graph & persistent facts
-│   └── config_manager.py        # Local settings and configuration accessor
-├── tests/                       # Comprehensive unit and integration test suite (65 tests)
-│   ├── test_agent_town.py       # Autonomous agent ReAct loop tests
-│   ├── test_agent_town_developer.py # Bob developer tool and AST validation tests
-│   ├── test_music_singer.py     # Music engine, AI song generation, and player tests
-│   ├── test_email_assistant.py  # Email send/receive and attachment tests
-│   ├── test_word_document.py    # Word formatting and Markdown-to-DOCX tests
-│   ├── test_file_controller.py  # Multi-drive file tests
-│   ├── test_browser_control.py  # Playwright browser automation tests
-│   └── test_live_session.py     # Session resilience and audio tests
-└── config/
-    ├── api_keys.example.json    # Safe template for credentials
-    ├── api_keys.json            # Local API keys and preferences (git-ignored)
-    └── agents.json              # Agent persona and system instruction configurations
-```
-
----
-
-## 📦 Dependencies
-
-Key packages (all auto-installed by `setup.py`):
-
-| Package | Purpose |
-|---|---|
-| `google-genai` | Gemini Live API streaming |
-| `PyQt6` | HUD, 3D avatar canvas, UI |
-| `yt-dlp` | Background audio streaming (music playback) |
-| `edge-tts` | AI song & speech synthesis |
-| `miniaudio` | Native low-latency audio player |
-| `python-docx` | Word document generation |
-| `playwright` | Headless browser automation |
-| `duckduckgo-search` | Privacy-friendly web search |
-| `mediapipe` | Face mesh for 3D viseme avatar |
-| `psutil` / `nvidia-ml-py` | System telemetry (CPU, RAM, GPU) |
-
----
-
-## 🔒 Privacy & Local Security
-
-- **Zero Remote Telemetry:** ULTRON does not send metrics, logs, or analytics to any third-party server.
-- **Local Storage:** Memory, conversation summaries, task state and configuration stay on your local disk (`memory/`, `data/tasks/` and `config/`). Task state is JSON and is not encrypted.
-- **No Secret Leaks:** Credentials and TLS keys are strictly git-ignored and guarded by automated security policies.
-- **Direct Gemini Connection:** Audio and vision streams travel encrypted directly between your PC and Google's Gemini Live API.
-
----
-
-## 🧪 Testing & Verification
-
-ULTRON includes tests for the task coordinator, desktop controls, Gemini Live configuration, agent execution, documents, email, file controllers and audio sessions:
+## Testing & Verification
 
 ```bash
-python -m pytest tests -q
-```
+# Run full automated test suite (excluding scratch/)
+.venv\Scripts\python.exe -m pytest tests/ -q
 
-```
-175 passed, 1 skipped
-```
+# Build & type-check the React frontend
+cd frontend && npm run build && cd ..
 
-Verified in the current Windows environment with Python 3.14. The opt-in Excel
-COM integration test also passed separately. The independent vision service
-requires its own imports and dependencies; root-level test collection is not
-currently passing. See [business logic review](docs/business-logic-review.md)
-for coverage and remaining limitations.
+# Validate a packaged desktop bundle without starting mic/audio
+dist\ULTRON\ULTRON.exe --check-bundle scratch\bundle-report.json
+```
 
 ---
 
-## 👤 Author & Acknowledgments
+## Project Architecture
 
-- **Lead Developer:** [Mahbub (Nibir)](https://github.com/Mahbub0001)
-- **Framework & Foundation:** Built upon the MediaPipe face model, PyQt6, and Google Gemini Live API.
+```text
+ULTRON/
+├── main.py                      # Core event loop — Gemini Live session, audio I/O, visemes
+├── ui.py                        # Lightweight desktop bridge launching the React Studio window
+├── frontend/                    # React 19 + TypeScript + Vite + Tailwind CSS v4 Enterprise Studio
+│   └── src/
+│       ├── components/          # HoloAvatarCanvas (3D face), CommandPalette (Ctrl+K), AgentIcon
+│       └── views/               # CommandCenter, Agents, Workflows, Providers, Approvals, Audit, Plugins, Security, Settings
+├── dashboard/
+│   ├── server.py                # FastAPI + Uvicorn server, TLS/QR pairing, remote phone audio
+│   └── api_routes.py            # Enterprise REST API + live /ws/studio WebSocket hub
+├── core/
+│   ├── agent_town.py            # Dynamic custom agent CRUD, parallel pool, file locks, Swarm Supervisor
+│   ├── provider_manager.py      # Multi-provider LLM router (Gemini, FreeLLMAPI, OpenAI, OpenRouter, Groq, Anthropic, Ollama)
+│   ├── secret_vault.py          # Fernet-encrypted local API key vault + key rotation
+│   ├── security.py              # RBAC tool allow-lists, directory sandbox, command denylist
+│   ├── audit_log.py             # Structured JSONL observability log, KPIs, CSV/JSON export
+│   ├── workflows.py             # Parallel DAG workflow template engine
+│   ├── confirm.py               # Thread-safe human-in-the-loop approval queue
+│   ├── avatar_mesh.py           # Canonical MediaPipe face mesh loader (face_model.obj)
+│   ├── echo.py                  # Acoustic echo guard (Rust-accelerated when built)
+│   └── plugin_loader.py         # Drop-in plugin discovery, validation & settings schemas
+├── native/ultron_native/        # Optional Rust PyO3 accelerator (echo.rs, avatar.rs)
+├── actions/                     # Modular OS, browser, Office, search, file & media tools
+├── plugins/                     # Drop-in plugins (Android ADB, Calendar Sync, App Focus)
+├── memory/                      # Long-term memory & configuration manager
+├── tests/                       # 290+ unit & integration tests
+├── ultron.spec                  # PyInstaller standalone desktop build spec
+├── prepare_app_bundle.py        # Clean sanitized bundle builder (includes frontend/dist/)
+└── installer.iss                # Inno Setup 6 Windows installer script (ultron_nibir.exe)
+```
 
-⭐ **Star this repository to follow ULTRON's ongoing evolution!**
+---
+
+## Documentation
+
+- [Android Phone Control & Companion Setup](docs/android-phone.md)
+- [Browser Control Guide](docs/browser-control.md)
+- [Windows Build Notes](docs/windows-build.md)
+- [Hybrid Python + Rust Design Spec](docs/superpowers/specs/2026-12-25-ultron-native-rust-hybrid-design.md)
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Built by [Mahbub0001](https://github.com/Mahbub0001).
