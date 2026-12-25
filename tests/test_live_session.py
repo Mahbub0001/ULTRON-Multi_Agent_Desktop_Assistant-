@@ -105,5 +105,58 @@ class TestGemini38Config(unittest.TestCase):
         self.assertTrue(all(behavior == types.Behavior.BLOCKING
                             for name, behavior in behaviors.items() if name != "background_task"))
 
+
+class TestHttpOptions(unittest.TestCase):
+    """Regression guard for the 'connected but sleeping forever' outage.
+
+    The client was built with an ``http_options`` dict that carried
+    ``disable_ssl_verification``. That is not a field of
+    ``google.genai.types.HttpOptions`` and the model forbids extra keys, so
+    ``genai.Client(...)`` raised a pydantic ValidationError on EVERY connect
+    attempt. The run loop caught it, set the state to SLEEPING and retried
+    forever — exactly the symptom reported. These tests fail loudly if an
+    invalid option ever creeps back in.
+    """
+
+    def test_default_http_options_constructs_valid_client(self):
+        from google import genai
+        from main import _http_options
+
+        with patch("main._load_api_config", return_value={}):
+            opts = _http_options()
+
+        # No unknown keys: HttpOptions(**opts) validates or raises.
+        types.HttpOptions(**opts)
+        self.assertNotIn("disable_ssl_verification", opts)
+        # And the thing the run loop actually does must not raise.
+        client = genai.Client(api_key="test-key", http_options=opts)
+        self.assertIsNotNone(client)
+
+    def test_opt_in_ssl_bypass_uses_supported_fields(self):
+        from google import genai
+        from main import _http_options
+
+        with patch("main._load_api_config",
+                   return_value={"disable_ssl_verification": True}):
+            opts = _http_options()
+
+        # The bypass is handed to httpx the supported way, never as an invalid
+        # HttpOptions field.
+        self.assertNotIn("disable_ssl_verification", opts)
+        self.assertIn("client_args", opts)
+        self.assertIn("async_client_args", opts)
+        self.assertIn("verify", opts["client_args"])
+        types.HttpOptions(**opts)
+        genai.Client(api_key="test-key", http_options=opts)
+
+    def test_invalid_field_really_is_rejected(self):
+        """Documents WHY the fix matters: the old form raises at construction."""
+        from google import genai
+        with self.assertRaises(Exception):
+            genai.Client(api_key="test-key",
+                         http_options={"api_version": "v1beta",
+                                       "disable_ssl_verification": True})
+
+
 if __name__ == "__main__":
     unittest.main()

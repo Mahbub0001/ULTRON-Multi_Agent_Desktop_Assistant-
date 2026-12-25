@@ -299,6 +299,44 @@ def _get_api_key() -> str:
         return json.load(f)["gemini_api_key"]
 
 
+def _load_api_config() -> dict:
+    """Best-effort read of api_keys.json. Returns {} on any problem so a stray
+    or missing config file can never take the app down before it connects."""
+    try:
+        with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _http_options() -> dict:
+    """Build the HTTP options handed to `genai.Client`.
+
+    TLS is VERIFIED by default. `disable_ssl_verification` is deliberately NOT
+    placed directly in the HttpOptions dict: it is not a field of
+    `google.genai.types.HttpOptions` and recent SDKs set that model to forbid
+    extra keys, so doing so raised a pydantic `ValidationError` at
+    `Client(...)` construction — before any connect was attempted. The run loop
+    caught it, dropped to SLEEPING and retried forever, which is exactly the
+    "connected but sleeping, no response" symptom.
+
+    For the rare machine whose trust store genuinely cannot validate the
+    endpoint, an explicit opt-in in api_keys.json
+    (`"disable_ssl_verification": true`) is honoured the SDK-supported way — by
+    handing httpx a CA-less SSL context through `client_args` /
+    `async_client_args`, whose `verify` value the SDK does not override.
+    """
+    opts: dict = {"api_version": "v1beta"}
+    if _load_api_config().get("disable_ssl_verification", False):
+        import ssl as _ssl
+        ctx = _ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = _ssl.CERT_NONE
+        opts["client_args"] = {"verify": ctx}
+        opts["async_client_args"] = {"verify": ctx}
+    return opts
+
+
 def _load_system_prompt() -> str:
     try:
         return PROMPT_PATH.read_text(encoding="utf-8")
@@ -2161,7 +2199,7 @@ class JarvisLive:
                 # Gemini 3.8 Live uses v1beta; proactive audio is always on.
                 client = genai.Client(
                     api_key=_get_api_key(),
-                    http_options={"api_version": "v1beta", "disable_ssl_verification": True}
+                    http_options=_http_options(),
                 )
 
                 async with (
