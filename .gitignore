@@ -80,3 +80,6 @@ phone-companion/local.properties
 *.jks
 *.keystore
 
+
+# Rust native build artifacts
+native/ultron_native/target/
