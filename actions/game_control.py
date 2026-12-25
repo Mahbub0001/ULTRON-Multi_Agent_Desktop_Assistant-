@@ -68,30 +68,150 @@ _auto_lock = threading.Lock()
 _auto_thread: threading.Thread | None = None
 
 
-def _auto_play_visual_game(game: str, max_steps: int = 20, stop_event: threading.Event | None = None) -> str:
-    """Generic turn-based visual game loop powered by fast JPEG Gemini Flash grounding."""
+def _frame_changed(prev_small, curr_small, threshold: float = 1.5) -> bool:
+    import numpy as np
+    if prev_small is None or curr_small is None or prev_small.size != curr_small.size:
+        return True
+    a = np.asarray(prev_small.convert("L"), dtype=np.int16)
+    b = np.asarray(curr_small.convert("L"), dtype=np.int16)
+    return float(np.abs(a - b).mean()) > threshold
+
+
+def _box_center(box, w: int, h: int) -> tuple[int, int] | None:
+    if not (isinstance(box, list) and len(box) == 4):
+        return None
+    try:
+        y1, x1, y2, x2 = [float(v) for v in box]
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x1 < x2 <= 1000 and 0 <= y1 < y2 <= 1000):
+        return None
+    return min(w - 1, max(0, int((x1 + x2) * w / 2000))), min(h - 1, max(0, int((y1 + y2) * h / 2000)))
+
+
+def _execute_game_action(data: dict, w: int, h: int, pyautogui) -> str | None:
+    """Execute one structured game action returned by vision. Returns note or None if invalid."""
+    act = str(data.get("action") or "").lower().strip()
+    if not act:
+        # Backward compat: bare box_2d implies click.
+        act = "click" if "box_2d" in data else ""
+
+    if act == "click":
+        pt = _box_center(data.get("box_2d"), w, h)
+        if not pt:
+            return None
+        btn = str(data.get("button", "left")).lower().strip()
+        if btn not in ("left", "right", "middle"):
+            btn = "left"
+        clicks = max(1, min(2, int(data.get("clicks", 1))))
+        pyautogui.click(pt[0], pt[1], button=btn, clicks=clicks)
+        return f"click ({pt[0]},{pt[1]})"
+
+    if act == "drag":
+        p1 = _box_center(data.get("from_box"), w, h)
+        p2 = _box_center(data.get("to_box"), w, h)
+        if not p1 or not p2:
+            return None
+        pyautogui.moveTo(p1[0], p1[1], duration=0.08)
+        pyautogui.dragTo(p2[0], p2[1], duration=0.25, button="left")
+        return f"drag ({p1[0]},{p1[1]})->({p2[0]},{p2[1]})"
+
+    if act == "press":
+        key = str(data.get("key") or "").lower().strip()
+        if not key:
+            return None
+        if "+" in key:
+            keys = [k.strip() for k in key.split("+") if k.strip()]
+            pyautogui.hotkey(*keys)
+        else:
+            pyautogui.press(key)
+        return f"press {key}"
+
+    if act == "hold":
+        key = str(data.get("key") or "").lower().strip()
+        if not key:
+            return None
+        secs = max(0.1, min(1.2, float(data.get("seconds", 0.3))))
+        pyautogui.keyDown(key)
+        try:
+            time.sleep(secs)
+        finally:
+            pyautogui.keyUp(key)
+        return f"hold {key} {secs:.2f}s"
+
+    if act == "type":
+        text = str(data.get("text") or "")
+        if not text:
+            return None
+        pyautogui.write(text, interval=0.03)
+        if data.get("enter", True):
+            pyautogui.press("enter")
+        return f"type '{text[:20]}'"
+
+    if act == "scroll":
+        direction = str(data.get("direction", "down")).lower().strip()
+        amt = max(1, min(10, int(data.get("amount", 4))))
+        pyautogui.scroll(-amt if direction == "down" else amt)
+        return f"scroll {direction}"
+
+    return None
+
+
+def _auto_play_visual_game(game: str, max_steps: int = 25, stop_event: threading.Event | None = None) -> str:
+    """Generic autonomous game agent supporting click, drag, keys, hold, type, and scroll.
+
+    Automatically routes Google Tic Tac Toe to the instant local OpenCV+Minimax solver.
+    """
+    import cv2
+    import numpy as np
     import pyautogui
     from core import gemini
     from google.genai import types as gtypes
 
+    goal = game or "the active game on screen"
     moves = 0
-    goal = game or "the active turn-based game on screen"
-    for _ in range(max(1, min(40, int(max_steps)))):
+    stuck = 0
+    history: list[str] = []
+    prev_small = None
+
+    for step in range(max(1, min(50, int(max_steps)))):
         if stop_event and stop_event.is_set():
             return f"Stopped auto-play after {moves} move(s)."
+
         shot = pyautogui.screenshot()
+        # Fast specialist check on frame 0: route Google Tic Tac Toe to instant OpenCV+Minimax.
+        if step == 0:
+            try:
+                from actions.tictactoe_player import detect_google_board, play_tictactoe_loop
+                bgr = cv2.cvtColor(np.array(shot), cv2.COLOR_RGB2BGR)
+                if detect_google_board(bgr) is not None:
+                    return play_tictactoe_loop(until_win=False, stop_event=stop_event)
+            except Exception:
+                pass
+
         w, h = shot.size
         scale = min(1.0, 1280.0 / max(1, w))
         small = shot.resize((int(w * scale), int(h * scale))) if scale < 1.0 else shot
+        if step > 0 and not _frame_changed(prev_small, small):
+            stuck += 1
+            if stuck >= 3:
+                return f"Stopped after {moves} move(s): screen stopped responding to actions."
+        elif step > 0:
+            stuck = 0
+        prev_small = small
+
         buf = io.BytesIO()
         small.convert("RGB").save(buf, format="JPEG", quality=80)
+        hist_txt = "; ".join(history[-5:]) if history else "none"
+        stuck_note = " PREVIOUS ACTION HAD NO EFFECT — try a different action or control." if stuck > 0 else ""
         prompt = (
-            f"You are playing {goal}. Analyze the current frame and pick the BEST next legal move "
-            "if it is our turn. Return ONLY JSON: "
-            '{"status":"move|wait|won|lost|draw|no_game","box_2d":[ymin,xmin,ymax,xmax],"note":"short"}. '
-            "box_2d is normalized 0..1000 around the exact clickable cell/button for our move. "
-            'If waiting for opponent/animation return {"status":"wait","note":"..."}. '
-            'If game ended return won/lost/draw.'
+            f"You are playing {goal}. Recent actions: [{hist_txt}].{stuck_note}\n"
+            "Pick the SINGLE best next legal action. Return ONLY JSON:\n"
+            '{"status":"move|wait|won|lost|draw|no_game","action":"click|drag|press|hold|type|scroll",'
+            '"box_2d":[y1,x1,y2,x2],"from_box":[y1,x1,y2,x2],"to_box":[y1,x1,y2,x2],'
+            '"key":"arrow/wasd/space/enter","seconds":0.3,"text":"","enter":true,"direction":"down","note":"short"}\n'
+            "Coordinates normalized 0..1000. Only include fields needed for the chosen action. "
+            'Use status="wait" during animations/opponent turn, won/lost/draw when game ends, no_game if no game is visible.'
         )
         resp = gemini.call(
             [gtypes.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), prompt],
@@ -112,15 +232,13 @@ def _auto_play_visual_game(game: str, max_steps: int = 20, stop_event: threading
         if status == "wait":
             time.sleep(0.45)
             continue
-        box = data.get("box_2d")
-        if not (isinstance(box, list) and len(box) == 4):
-            return f"Stopped after {moves} move(s): no valid move coordinates."
-        y1, x1, y2, x2 = [float(v) for v in box]
-        cx = min(w - 1, max(0, int((x1 + x2) * w / 2000)))
-        cy = min(h - 1, max(0, int((y1 + y2) * h / 2000)))
-        pyautogui.click(cx, cy)
+        desc = _execute_game_action(data, w, h, pyautogui)
+        if not desc:
+            return f"Stopped after {moves} move(s): no valid move returned."
+        note = str(data.get("note") or desc)[:60]
+        history.append(f"{desc} ({note})")
         moves += 1
-        time.sleep(0.55)
+        time.sleep(0.45)
     return f"Completed {moves} auto-play move(s) for {goal}."
 
 
@@ -456,20 +574,21 @@ def game_control(parameters: dict, response=None, player=None,
                 log_fn=log_fn,
             )
 
-        # ---- generic autonomous turn-based visual game loop -------------
+        # ---- generic autonomous game loop (any game) --------------------
         if action == "auto_play":
+            until_win = bool(parameters.get("until_win", False))
             if "tic" in game.lower() and "tac" in game.lower():
                 from actions.tictactoe_player import play_tictactoe_loop
                 _auto_stop.clear()
                 return play_tictactoe_loop(
-                    until_win=bool(parameters.get("until_win", False)),
+                    until_win=until_win,
                     max_rounds=int(parameters.get("max_rounds", 8)),
                     stop_event=_auto_stop,
                 )
             _auto_stop.clear()
             return _auto_play_visual_game(
                 game=game,
-                max_steps=int(parameters.get("max_steps", 20)),
+                max_steps=int(parameters.get("max_steps", 25)),
                 stop_event=_auto_stop,
             )
 
