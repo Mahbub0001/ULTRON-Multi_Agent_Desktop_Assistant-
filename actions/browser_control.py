@@ -1235,6 +1235,29 @@ def _continuous_scroll() -> None:
             consecutive_errors = 0
     _scroll_stop.set()
 
+def _focus_youtube_player(pyautogui) -> bool:
+    """Focus YouTube's video player safely without toggling play/pause."""
+    try:
+        from pywinauto import Desktop
+        from core.universal_operator import get_active_window
+        active = get_active_window()
+        if active.hwnd:
+            win = Desktop(backend="uia").window(handle=active.hwnd).wrapper_object()
+            for ctrl_name in ("YouTube Video Player", "Volume"):
+                hits = [c for c in win.descendants() if ctrl_name.lower() in (c.window_text() or "").lower()]
+                if hits:
+                    try:
+                        hits[0].set_focus()
+                        return True
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+    pyautogui.press("escape")
+    time.sleep(0.05)
+    return False
+
+
 def browser_control(
     parameters:    dict = None,
     response=None,
@@ -1664,6 +1687,7 @@ def browser_control(
                         else:
                             result = "No keys specified for hotkey."
                     elif action == "youtube_speed":
+                        _focus_youtube_player(pyautogui)
                         target_speed = params.get("target_speed")
                         direction = str(params.get("direction", "up")).lower().strip()
                         if target_speed is not None or direction in ("0.25", "0.5", "0.75", "1", "1.0", "1.25", "1.5", "1.75", "2", "2.0", "2x"):
@@ -1712,13 +1736,35 @@ def browser_control(
                             lvl = max(0, min(100, int(round(float(raw_lvl) / 5.0) * 5)))
                         except (TypeError, ValueError):
                             return "Error: Provide numeric 'level' (0-100) for youtube_volume."
-                        for _ in range(20):
-                            pyautogui.press("down")
-                            time.sleep(0.015)
-                        for _ in range(lvl // 5):
-                            pyautogui.press("up")
-                            time.sleep(0.015)
-                        result = f"YouTube player volume set to {lvl}%."
+                        _focus_youtube_player(pyautogui)
+                        # Prefer UIA volume slider direct click if exposed by Chrome.
+                        slider_done = False
+                        try:
+                            from pywinauto import Desktop
+                            from core.universal_operator import get_active_window
+                            active = get_active_window()
+                            win = Desktop(backend="uia").window(handle=active.hwnd).wrapper_object()
+                            for sl in win.descendants(control_type="Slider"):
+                                if "volume" in (sl.window_text() or "").lower():
+                                    r = sl.rectangle()
+                                    if r.width() > 20:
+                                        tx = int(r.left + r.width() * (lvl / 100.0))
+                                        ty = int((r.top + r.bottom) / 2)
+                                        pyautogui.click(tx, ty)
+                                        slider_done = True
+                                        break
+                        except Exception:
+                            pass
+                        if not slider_done:
+                            for _ in range(20):
+                                pyautogui.press("down")
+                                time.sleep(0.015)
+                            for _ in range(lvl // 5):
+                                pyautogui.press("up")
+                                time.sleep(0.015)
+                        from core.outcome_memory import record_outcome
+                        record_outcome("youtube", "volume", "uia_slider" if slider_done else "keys_up_down", True, f"{lvl}%")
+                        result = f"YouTube player volume set to {lvl}% ({'slider' if slider_done else 'keys'})."
                     elif action == "youtube_control":
                         yt_action = params.get("yt_action", "").lower().strip()
                         key_map = {
