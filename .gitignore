@@ -83,3 +83,12 @@ phone-companion/local.properties
 
 # Rust native build artifacts
 native/ultron_native/target/
+
+# React frontend build/install artifacts
+frontend/node_modules/
+frontend/dist/
+config/ui_prefs.json
+config/security.json
+config/providers.json
+config/workflows.json
+

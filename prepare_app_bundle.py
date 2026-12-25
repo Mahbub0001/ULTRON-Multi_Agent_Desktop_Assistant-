@@ -111,7 +111,28 @@ def setup_bundle(destination=None):
     (memory_dest / "agent_town_memory.json").write_text("{}", encoding="utf-8")
     print("  [+] Copied memory/ modules and initialized clean memories")
 
-    # 6. Data directory
+    # 6. React Enterprise Studio frontend bundle
+    fe_src = ROOT / "frontend" / "dist"
+    fe_dest = DIST_APP / "frontend" / "dist"
+    if fe_src.is_dir():
+        if fe_dest.exists():
+            shutil.rmtree(fe_dest)
+        fe_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(fe_src, fe_dest)
+        print("  [+] Copied frontend/dist/ React Enterprise Studio")
+    else:
+        print("  [!] Warning: frontend/dist/ missing — run 'npm run build' in frontend/")
+
+    # 7. Dashboard static assets (mobile login & cryptojs)
+    dash_src = ROOT / "dashboard" / "static"
+    dash_dest = DIST_APP / "dashboard" / "static"
+    if dash_src.is_dir():
+        if dash_dest.exists():
+            shutil.rmtree(dash_dest)
+        shutil.copytree(dash_src, dash_dest)
+        print("  [+] Copied dashboard/static/")
+
+    # 8. Data directory
     data_dest = DIST_APP / "data"
     data_dest.mkdir(parents=True, exist_ok=True)
     print("  [+] Initialized clean data/ directory")

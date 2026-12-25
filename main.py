@@ -2205,12 +2205,20 @@ class JarvisLive:
         # instead of appearing hung while the optional dashboard loads.
         self.ui.set_state("THINKING")
 
-        # Start dashboard (optional — needs: pip install fastapi "uvicorn[standard]" cryptography)
+        # Reuse UI bridge's DashboardServer so desktop React Studio & phone remote share port 8000.
         try:
-            from dashboard.server import DashboardServer
-            self._dashboard = DashboardServer()
-            self._dashboard.set_connect_callback(self._on_phone_connected)
-            asyncio.create_task(self._dashboard.serve())
+            existing_dash = getattr(self.ui, "dashboard", None)
+            if existing_dash is not None:
+                self._dashboard = existing_dash
+                self._dashboard.set_connect_callback(self._on_phone_connected)
+                if not getattr(self.ui, "_server_started", False):
+                    self.ui._server_started = True
+                    asyncio.create_task(self._dashboard.serve())
+            else:
+                from dashboard.server import DashboardServer
+                self._dashboard = DashboardServer()
+                self._dashboard.set_connect_callback(self._on_phone_connected)
+                asyncio.create_task(self._dashboard.serve())
             # Runs for the whole lifetime, not just inside an active session
             asyncio.create_task(self._process_dashboard_commands())
         except Exception as e:

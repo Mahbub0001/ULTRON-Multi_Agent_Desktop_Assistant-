@@ -2,7 +2,7 @@
 ; Inno Setup 6 Script
 
 #define MyAppName "ULTRON"
-#define MyAppVersion "1.59.1"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Nibir"
 #define MyAppExeName "ULTRON.exe"
 

@@ -21,6 +21,7 @@ def check_bundle(base_dir, report_path):
         except Exception as exc:
             result["errors"].append(f"{module}: {type(exc).__name__}: {exc}")
     for name in ("core/prompt.txt", "core/face_model.obj", "config/jarvis.ico",
+                 "frontend/dist/index.html",
                  "actions/browser_control.py", "plugins/android_control.py", "plugins/_android_features.py"):
         if (base / name).is_file():
             result["files"].append(name)

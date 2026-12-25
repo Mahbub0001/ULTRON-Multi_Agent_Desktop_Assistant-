@@ -455,7 +455,7 @@ def _read(name: str) -> str:
 
 class DashboardServer:
 
-    def __init__(self):
+    def __init__(self, studio_hub=None):
         self._ip                          = _local_ip()
         self._tokens: set[str]            = set()
         self._token_keys: dict[str, str]  = {}   # auth_token → session_key
@@ -471,7 +471,7 @@ class DashboardServer:
         self._uploads_dir                 = UPLOADS_DIR
         self._login_html                  = _read("login.html")
         self._app_html                    = _read("app.html") if (STATIC_DIR / "app.html").is_file() else ""
-        self.studio_hub                   = None
+        self._studio_hub                  = studio_hub
         self.app                          = self._build_app()
 
     # ── one-time key management ───────────────────────────────────────────
@@ -838,8 +838,12 @@ class DashboardServer:
                 self._clients.discard(websocket)
 
         from dashboard.api_routes import register_studio_routes
-        self.studio_hub = register_studio_routes(app, self, getattr(self, "studio_hub", None))
+        self._studio_hub = register_studio_routes(app, self, getattr(self, "_studio_hub", None))
         return app
+
+    @property
+    def studio_hub(self):
+        return self._studio_hub
 
     # ── serve ─────────────────────────────────────────────────────────────
 

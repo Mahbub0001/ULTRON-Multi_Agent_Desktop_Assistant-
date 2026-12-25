@@ -44,6 +44,15 @@ hiddenimports = [
     'core.action_loader',
     'core.plugin_loader',
     'core.avatar',
+    'core.secret_vault',
+    'core.audit_log',
+    'core.security',
+    'core.provider_manager',
+    'core.workflows',
+    'dashboard',
+    'dashboard.server',
+    'dashboard.api_routes',
+    'ultron_native',
     'memory',
     'memory.memory_manager',
     'memory.config_manager',
@@ -54,7 +63,7 @@ binaries = []
 
 # Tools are loaded from source files at runtime, so static analysis cannot see
 # their imports. Freeze the packages as well as copying their editable sources.
-for package in ('core', 'actions', 'plugins', 'memory'):
+for package in ('core', 'actions', 'plugins', 'memory', 'dashboard'):
     hiddenimports += collect_submodules(package, on_error='warn')
 
 packages_to_collect = [
