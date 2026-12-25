@@ -140,12 +140,16 @@ class TestHttpOptions(unittest.TestCase):
                    return_value={"disable_ssl_verification": True}):
             opts = _http_options()
 
-        # The bypass is handed to httpx the supported way, never as an invalid
-        # HttpOptions field.
+        # The bypass is handed to httpx (verify) AND websockets (ssl) the
+        # supported way, never as an invalid HttpOptions field. The Live audio
+        # stream uses the websockets client, which reads `ssl` — omitting it
+        # leaves the Live socket verifying and it fails.
         self.assertNotIn("disable_ssl_verification", opts)
         self.assertIn("client_args", opts)
         self.assertIn("async_client_args", opts)
         self.assertIn("verify", opts["client_args"])
+        self.assertIn("verify", opts["async_client_args"])
+        self.assertIn("ssl", opts["async_client_args"])
         types.HttpOptions(**opts)
         genai.Client(api_key="test-key", http_options=opts)
 

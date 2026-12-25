@@ -322,9 +322,14 @@ def _http_options() -> dict:
 
     For the rare machine whose trust store genuinely cannot validate the
     endpoint, an explicit opt-in in api_keys.json
-    (`"disable_ssl_verification": true`) is honoured the SDK-supported way — by
-    handing httpx a CA-less SSL context through `client_args` /
-    `async_client_args`, whose `verify` value the SDK does not override.
+    (`"disable_ssl_verification": true`) is honoured the SDK-supported way.
+    The context has to be supplied under TWO keys because the SDK reads
+    different ones for different transports:
+      • `verify` — the httpx clients used for REST calls.
+      • `ssl`    — the `websockets` client used by the Live audio stream.
+    The SDK sets `ssl` only when `async_client_args` does not already carry one,
+    so providing it here is what actually bypasses verification on the Live
+    socket (putting only `verify` leaves the websocket verifying and it fails).
     """
     opts: dict = {"api_version": "v1beta"}
     if _load_api_config().get("disable_ssl_verification", False):
@@ -333,7 +338,7 @@ def _http_options() -> dict:
         ctx.check_hostname = False
         ctx.verify_mode = _ssl.CERT_NONE
         opts["client_args"] = {"verify": ctx}
-        opts["async_client_args"] = {"verify": ctx}
+        opts["async_client_args"] = {"verify": ctx, "ssl": ctx}
     return opts
 
 
