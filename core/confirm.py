@@ -33,6 +33,7 @@ class _Pending:
 
 
 _queue: list[_Pending] = []
+_pending: Optional[_Pending] = None
 _lock = threading.Lock()
 
 _show_cb: Optional[Callable[[str, str], None]] = None
@@ -63,9 +64,11 @@ def _log(msg: str) -> None:
 
 
 def _prune_locked() -> None:
+    global _pending
     now = time.monotonic()
     alive = [p for p in _queue if now - p.at <= TIMEOUT_SECONDS]
     _queue[:] = alive
+    _pending = _queue[-1] if _queue else None
 
 
 def _serialize(p: _Pending) -> dict:
@@ -107,6 +110,7 @@ def request(
     allow_headless: bool = False,
 ) -> str:
     """Park an irreversible action behind the human confirmation queue."""
+    global _pending
     if _show_cb is None and _queue_cb is None and not allow_headless:
         return (
             f"I cannot confirm '{title}' right now because the interface is "
@@ -127,6 +131,7 @@ def request(
     with _lock:
         _prune_locked()
         _queue.append(item)
+        _pending = item
 
     if _show_cb is not None:
         try:
@@ -172,9 +177,11 @@ def _execute_decision(p: _Pending, accepted: bool) -> dict:
 
 def resolve(accepted: bool) -> None:
     """Resolve the newest pending confirmation (legacy HUD button handler)."""
+    global _pending
     with _lock:
         _prune_locked()
         p = _queue.pop() if _queue else None
+        _pending = _queue[-1] if _queue else None
         remaining = list(_queue)
 
     if _hide_cb and not remaining:
@@ -190,12 +197,14 @@ def resolve(accepted: bool) -> None:
 
 def resolve_by_id(approval_id: str, accepted: bool) -> dict:
     """Resolve a specific queued approval item by id."""
+    global _pending
     with _lock:
         _prune_locked()
         idx = next((i for i, p in enumerate(_queue) if p.id == approval_id), None)
         if idx is None:
             return {"ok": False, "status": "not_found"}
         p = _queue.pop(idx)
+        _pending = _queue[-1] if _queue else None
         remaining = list(_queue)
 
     if _hide_cb and not remaining:

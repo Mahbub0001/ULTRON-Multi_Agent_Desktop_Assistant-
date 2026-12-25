@@ -1,11 +1,20 @@
-# 🤖 ULTRON
-### Autonomous Multi-Agent Desktop & Mobile AI Operating System
-Powered by **Gemini Live API** • Real-Time Voice, Vision, Multi-Agent Living Office & System Automation
+# 🤖 ULTRON v2.0.0 — Enterprise Multi-Agent Desktop AI OS
+### React Enterprise Studio • Hybrid Python + Rust Backend • Custom Parallel Agents • FreeLLMAPI & Multi-Provider Vault
+Powered by **Gemini Live API**, **FreeLLMAPI**, **OpenAI / OpenRouter / Groq / Anthropic / Ollama**, and **`ultron_native` (Rust)**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![React 19 + TS](https://img.shields.io/badge/UI-React%2019%20%2B%20TypeScript-00d4ff.svg)](frontend/)
+[![Hybrid Rust](https://img.shields.io/badge/backend-Python%20%2B%20Rust-ff6b00.svg)](native/ultron_native/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-65%20passing-brightgreen.svg)](#-testing--verification)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg)](#-quick-start)
+
+> **What's New in v2.0.0:**
+> - **React Enterprise Studio UI** (`frontend/`): Clean, responsive, customizable themes (Obsidian, Midnight, Slate, Light), custom accent colors, density/font scaling, panel toggles, and `Ctrl+K` command palette — served locally in a native desktop app window (`ui.py` bridge).
+> - **Iconic Holographic 3D Face**: Canonical MediaPipe low-poly cyan wireframe head with glowing orange irises, blink/gaze dynamics, live viseme lip-sync, `SPEAKING` status readout, and 33-bar waveform equalizer.
+> - **Unlimited Custom Agents & Parallel Execution**: Create/edit/duplicate/delete custom agents with per-agent persona, provider/model, tool RBAC allow-list, directory sandbox, private/shared memory, pause/resume/cancel/retry, parallel batch dispatch, concurrency limit (1–16), and Swarm Supervisor auto-splitting.
+> - **Multi-Provider & Encrypted Key Vault (incl. FreeLLMAPI)**: Fernet-encrypted local secret vault (`data/vault.enc`) with Google Gemini, **FreeLLMAPI** (`:3001/v1` / `:31415/v1` with `auto`, `auto:fast`, `auto:smart`, `auto:reliable`), OpenAI, OpenRouter, Groq, Anthropic Claude, Ollama, and custom OpenAI-compatible endpoints + fallback chain & connection tests.
+> - **Workflows & Automation Templates**: Reusable parallel DAG templates (`Research → Write Doc → Review`, `Parallel Code + Ops Audit`, `Design → Build → Document`) with `{{input}}` & `{{prev.<step>}}` interpolation.
+> - **Approval Center, Undo Stack, Observability & Audit Logs, Security/RBAC, and Plugin Marketplace UI**.
 
 ---
 
