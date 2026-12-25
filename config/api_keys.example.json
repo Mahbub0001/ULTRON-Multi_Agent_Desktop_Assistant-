@@ -5,6 +5,7 @@
     "user_name": "Nibir",
     "response_language": "Bengali",
     "android_device_ip": "",
+    "base_url": "",
     "disable_ssl_verification": false,
     "turn_tuning": {
         "enabled": false

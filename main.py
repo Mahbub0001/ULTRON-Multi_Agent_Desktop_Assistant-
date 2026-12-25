@@ -309,8 +309,25 @@ def _load_api_config() -> dict:
         return {}
 
 
+# Real Gemini API endpoint. Pinned explicitly rather than left to the SDK
+# default because the SDK reads GOOGLE_GEMINI_BASE_URL from the environment and
+# silently redirects every request there — and LLM agent tooling (e.g.
+# Antigravity/Gemini setup) writes that variable at USER scope pointing at a
+# local TLS-inspecting proxy (e.g. http://127.0.0.1:24180). Inheriting it makes
+# ULTRON talk to that proxy and fail the TLS handshake with
+# "CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate", which is
+# exactly the sleeping/no-response symptom. An explicit base_url in HttpOptions
+# overrides the environment, so ULTRON always reaches Google unless a base_url
+# is deliberately provided in api_keys.json.
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/"
+
+
 def _http_options() -> dict:
     """Build the HTTP options handed to `genai.Client`.
+
+    Endpoint: `base_url` is pinned (see GEMINI_BASE_URL) so a hijacked
+    GOOGLE_GEMINI_BASE_URL in the environment cannot reroute ULTRON to a local
+    proxy. A deliberate override via api_keys.json `"base_url"` still wins.
 
     TLS is VERIFIED by default. `disable_ssl_verification` is deliberately NOT
     placed directly in the HttpOptions dict: it is not a field of
@@ -331,8 +348,10 @@ def _http_options() -> dict:
     so providing it here is what actually bypasses verification on the Live
     socket (putting only `verify` leaves the websocket verifying and it fails).
     """
-    opts: dict = {"api_version": "v1beta"}
-    if _load_api_config().get("disable_ssl_verification", False):
+    cfg = _load_api_config()
+    opts: dict = {"api_version": "v1beta",
+                  "base_url": (cfg.get("base_url") or GEMINI_BASE_URL)}
+    if cfg.get("disable_ssl_verification", False):
         import ssl as _ssl
         ctx = _ssl.create_default_context()
         ctx.check_hostname = False

@@ -161,6 +161,41 @@ class TestHttpOptions(unittest.TestCase):
                          http_options={"api_version": "v1beta",
                                        "disable_ssl_verification": True})
 
+    def test_base_url_pinned_ignores_polluted_env(self):
+        """A hijacked GOOGLE_GEMINI_BASE_URL must NOT reroute ULTRON.
+
+        LLM agent tooling writes GOOGLE_GEMINI_BASE_URL (user scope) pointing at
+        a local TLS-inspecting proxy; inheriting it produced the
+        CERTIFICATE_VERIFY_FAILED / sleeping outage. base_url must be pinned."""
+        import os
+        from google import genai
+        from main import _http_options, GEMINI_BASE_URL
+
+        prev = os.environ.get("GOOGLE_GEMINI_BASE_URL")
+        os.environ["GOOGLE_GEMINI_BASE_URL"] = "http://127.0.0.1:24180"
+        try:
+            with patch("main._load_api_config", return_value={}):
+                opts = _http_options()
+            self.assertEqual(opts["base_url"], GEMINI_BASE_URL)
+            client = genai.Client(api_key="test-key", http_options=opts)
+            self.assertEqual(client._api_client._http_options.base_url,
+                             GEMINI_BASE_URL)
+            self.assertEqual(client._api_client._websocket_base_url(),
+                             "wss://generativelanguage.googleapis.com/")
+        finally:
+            if prev is None:
+                os.environ.pop("GOOGLE_GEMINI_BASE_URL", None)
+            else:
+                os.environ["GOOGLE_GEMINI_BASE_URL"] = prev
+
+    def test_explicit_base_url_override_is_respected(self):
+        """A deliberate api_keys.json base_url (e.g. a real gateway) still wins."""
+        from main import _http_options
+        with patch("main._load_api_config",
+                   return_value={"base_url": "https://my-gateway.example/"}):
+            opts = _http_options()
+        self.assertEqual(opts["base_url"], "https://my-gateway.example/")
+
 
 if __name__ == "__main__":
     unittest.main()
