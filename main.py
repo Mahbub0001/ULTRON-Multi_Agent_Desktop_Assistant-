@@ -2220,6 +2220,7 @@ class JarvisLive:
                     self._interrupted          = False
                     self.set_speaking(False, reset_tail=True)
                     self._echo.reset()
+                    self._last_conn_error = ""   # connected — clear dedupe for next failure
 
                     print("[ULTRON] Connected.")
                     if _resumed_with:
@@ -2345,6 +2346,18 @@ class JarvisLive:
                     )
                 else:
                     self._conn_backoff = 3
+                    # Surface UNEXPECTED errors in the UI, not just the console.
+                    # A config/validation error here (like the historical
+                    # disable_ssl_verification ValidationError) used to leave the
+                    # user staring at a bare "SLEEPING" with no clue why — the
+                    # traceback only went to the console, which the packaged GUI
+                    # hides. Deduped so a recurring failure cannot flood the log.
+                    _short = f"{type(e).__name__}: {err_str}".strip()[:180]
+                    if _short != getattr(self, "_last_conn_error", ""):
+                        self._last_conn_error = _short
+                        self.ui.write_log(
+                            f"ERR: Could not connect — {_short}. Retrying in 3s."
+                        )
             finally:
                 self.session = None
                 # Only save if there was a real conversation (≥3 turns)
