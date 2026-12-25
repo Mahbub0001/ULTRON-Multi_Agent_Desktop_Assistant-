@@ -1,74 +1,57 @@
 """
-core/confirm.py — a confirmation the model cannot forge.
+core/confirm.py — Human-in-the-Loop confirmation queue the model cannot forge.
 
-THE PROBLEM WITH THE OLD GATE
-    computer_settings guarded shutdown and restart like this:
-
-        confirmed = str(params.get("confirmed", "")).lower()
-        if confirmed not in ("yes", "true", "1", "confirm"):
-            return "Please confirm by calling again with confirmed=yes."
-
-    `confirmed` is a tool parameter, which means the *model* writes it. Nothing
-    stops it from sending confirmed=yes on the first call, and nothing checks
-    that a human was ever involved. It is a convention, not a gate — and its
-    coverage was two actions, so deleting files and switching off the WiFi the
-    assistant is talking over went through with no gate at all.
-
-THE DESIGN HERE
-    The confirmation token is issued by the *interface*, never by the model:
-
-      1. An action calls `request(...)` with a callable that does the real work.
-      2. This module hands the UI a banner with CONFIRM / CANCEL and returns
-         IMMEDIATELY with a sentence for the model to say out loud.
-      3. If — and only if — the user presses CONFIRM, the UI calls `resolve()`,
-         which runs the stored callable off the Qt thread.
-
-    Nothing blocks. The model keeps talking while the banner is up, so this
-    costs no latency at all; in fact it is cheaper than the old gate, which
-    burned two tool round trips (reject, then re-call) on every shutdown.
-
-WHAT BELONGS HERE AND WHAT DOES NOT
-    Only genuinely irreversible things. Anything that can be reversed should be
-    done at once and pushed onto core/undo.py instead — undo is faster than a
-    question, and an assistant that asks before every action is one nobody uses.
+Supports multiple concurrent pending approvals (for parallel agents) while
+preserving the original single-banner `bind()` / `request()` / `resolve()` API
+used by `main.py` and existing actions.
 """
 
 from __future__ import annotations
 
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-# A pending confirmation is abandoned after this long. Chosen to outlast a
-# normal "hang on, let me look at the screen" pause without leaving a live
-# shutdown button sitting on the HUD for the rest of the day.
-TIMEOUT_SECONDS = 90.0
+from core.audit_log import log_event
+
+TIMEOUT_SECONDS = 120.0
 
 
 @dataclass
 class _Pending:
-    key:     str
-    title:   str
-    detail:  str
-    run:     Callable[[], str]
-    at:      float
+    id: str
+    key: str
+    title: str
+    detail: str
+    run: Callable[[], str]
+    at: float
+    wall_at: float
+    agent_name: str = "ULTRON"
+    risk_level: str = "high"
 
 
-_pending: Optional[_Pending] = None
+_queue: list[_Pending] = []
 _lock = threading.Lock()
 
-# Set once at startup by main.py. Signature: (title, detail) -> None for show,
-# and () -> None for hide. Both are marshalled onto the Qt thread by the UI.
 _show_cb: Optional[Callable[[str, str], None]] = None
 _hide_cb: Optional[Callable[[], None]] = None
-_log_cb:  Optional[Callable[[str], None]] = None
+_log_cb: Optional[Callable[[str], None]] = None
+_queue_cb: Optional[Callable[[list[dict]], None]] = None
 
 
-def bind(show, hide, log=None) -> None:
-    """Wire this module to the HUD. Called once from main.py at startup."""
-    global _show_cb, _hide_cb, _log_cb
+def bind(show, hide, log=None, on_queue_change=None) -> None:
+    """Wire this module to the HUD / React studio bridge."""
+    global _show_cb, _hide_cb, _log_cb, _queue_cb
     _show_cb, _hide_cb, _log_cb = show, hide, log
+    if on_queue_change is not None:
+        _queue_cb = on_queue_change
+
+
+def set_queue_listener(cb: Optional[Callable[[list[dict]], None]]) -> None:
+    global _queue_cb
+    _queue_cb = cb
 
 
 def _log(msg: str) -> None:
@@ -79,32 +62,83 @@ def _log(msg: str) -> None:
             pass
 
 
-def request(key: str, title: str, detail: str, run: Callable[[], str]) -> str:
-    """Park an irreversible action behind the on-screen gate.
+def _prune_locked() -> None:
+    now = time.monotonic()
+    alive = [p for p in _queue if now - p.at <= TIMEOUT_SECONDS]
+    _queue[:] = alive
 
-    Returns the sentence the tool should hand back to the model — phrased as an
-    instruction so the assistant asks the user out loud in their own language,
-    rather than reading an English string verbatim."""
-    global _pending
 
-    if _show_cb is None:
-        # No interface bound (headless, or a very early call). Refuse rather
-        # than silently performing something irreversible.
-        return (f"I cannot confirm '{title}' right now because the interface is "
-                f"not available, so I have not done it.")
+def _serialize(p: _Pending) -> dict:
+    return {
+        "id": p.id,
+        "key": p.key,
+        "title": p.title,
+        "detail": p.detail,
+        "agent_name": p.agent_name,
+        "risk_level": p.risk_level,
+        "created_at": p.wall_at,
+        "expires_at": p.wall_at + TIMEOUT_SECONDS,
+    }
 
-    with _lock:
-        _pending = _Pending(key=key, title=title, detail=detail,
-                            run=run, at=time.monotonic())
 
+def _emit_queue() -> None:
+    if _queue_cb is None:
+        return
     try:
-        _show_cb(title, detail)
-    except Exception as e:
-        with _lock:
-            _pending = None
-        return f"Could not ask for confirmation: {e}. Nothing was done."
+        _queue_cb(list_pending())
+    except Exception:
+        pass
 
+
+def list_pending() -> list[dict]:
+    with _lock:
+        _prune_locked()
+        return [_serialize(p) for p in _queue]
+
+
+def request(
+    key: str,
+    title: str,
+    detail: str,
+    run: Callable[[], str],
+    *,
+    agent_name: str = "ULTRON",
+    risk_level: str = "high",
+    allow_headless: bool = False,
+) -> str:
+    """Park an irreversible action behind the human confirmation queue."""
+    if _show_cb is None and _queue_cb is None and not allow_headless:
+        return (
+            f"I cannot confirm '{title}' right now because the interface is "
+            f"not available, so I have not done it."
+        )
+
+    item = _Pending(
+        id=uuid.uuid4().hex[:10],
+        key=key,
+        title=title,
+        detail=detail,
+        run=run,
+        at=time.monotonic(),
+        wall_at=time.time(),
+        agent_name=agent_name,
+        risk_level=risk_level,
+    )
+    with _lock:
+        _prune_locked()
+        _queue.append(item)
+
+    if _show_cb is not None:
+        try:
+            _show_cb(title, detail)
+        except Exception as e:
+            with _lock:
+                _queue[:] = [p for p in _queue if p.id != item.id]
+            return f"Could not ask for confirmation: {e}. Nothing was done."
+
+    _emit_queue()
     _log(f"SYS: Awaiting confirmation — {title}")
+    log_event(category="approval", actor=agent_name, action="requested", status="warn", detail=f"{title}: {detail[:240]}")
     return (
         f"[CONFIRMATION_PENDING] I have put a confirmation on screen for: {title}. "
         f"Say ONE short sentence in the user's own language telling them you need "
@@ -112,50 +146,69 @@ def request(key: str, title: str, detail: str, run: Callable[[], str]) -> str:
     )
 
 
-def resolve(accepted: bool) -> None:
-    """Called by the UI when the user presses CONFIRM or CANCEL.
-
-    Runs the stored callable on a worker thread — this is invoked from the Qt
-    thread, and shutting the machine down from inside a button handler would
-    freeze the interface on its way out."""
-    global _pending
-
-    with _lock:
-        p, _pending = _pending, None
-
-    if _hide_cb:
-        try:
-            _hide_cb()
-        except Exception:
-            pass
-
-    if p is None:
-        return
-
+def _execute_decision(p: _Pending, accepted: bool) -> dict:
     if time.monotonic() - p.at > TIMEOUT_SECONDS:
         _log(f"SYS: Confirmation expired — {p.title}")
-        return
+        log_event(category="approval", actor="user", action="expired", status="warn", detail=p.title)
+        return {"ok": False, "status": "expired", "title": p.title}
 
     if not accepted:
         _log(f"SYS: Cancelled — {p.title}")
-        return
+        log_event(category="approval", actor="user", action="rejected", status="blocked", detail=p.title)
+        return {"ok": True, "status": "rejected", "title": p.title}
 
     def _worker():
         try:
             result = p.run() or "Done."
             _log(f"SYS: Confirmed — {p.title}. {result}")
+            log_event(category="approval", actor="user", action="approved", status="ok", detail=f"{p.title}: {str(result)[:240]}")
         except Exception as e:
             _log(f"ERR: {p.title} failed — {e}")
+            log_event(category="approval", actor="user", action="approved_failed", status="error", detail=f"{p.title}: {e}")
 
-    threading.Thread(target=_worker, daemon=True,
-                     name=f"confirm-{p.key}").start()
+    threading.Thread(target=_worker, daemon=True, name=f"confirm-{p.key}").start()
+    return {"ok": True, "status": "approved", "title": p.title}
+
+
+def resolve(accepted: bool) -> None:
+    """Resolve the newest pending confirmation (legacy HUD button handler)."""
+    with _lock:
+        _prune_locked()
+        p = _queue.pop() if _queue else None
+        remaining = list(_queue)
+
+    if _hide_cb and not remaining:
+        try:
+            _hide_cb()
+        except Exception:
+            pass
+    _emit_queue()
+
+    if p is not None:
+        _execute_decision(p, accepted)
+
+
+def resolve_by_id(approval_id: str, accepted: bool) -> dict:
+    """Resolve a specific queued approval item by id."""
+    with _lock:
+        _prune_locked()
+        idx = next((i for i, p in enumerate(_queue) if p.id == approval_id), None)
+        if idx is None:
+            return {"ok": False, "status": "not_found"}
+        p = _queue.pop(idx)
+        remaining = list(_queue)
+
+    if _hide_cb and not remaining:
+        try:
+            _hide_cb()
+        except Exception:
+            pass
+    _emit_queue()
+    return _execute_decision(p, accepted)
 
 
 def pending_title() -> str:
-    """'' when nothing is waiting. Lets an action avoid stacking two banners."""
+    """'' when nothing is waiting."""
     with _lock:
-        if _pending is None:
-            return ""
-        if time.monotonic() - _pending.at > TIMEOUT_SECONDS:
-            return ""
-        return _pending.title
+        _prune_locked()
+        return _queue[-1].title if _queue else ""
