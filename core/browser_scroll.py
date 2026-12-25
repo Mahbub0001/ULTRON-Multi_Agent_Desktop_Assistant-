@@ -68,11 +68,12 @@ def scroll_native(direction="down", amount=500, speed="normal"):
         if active.app_category != "browser":
             return "Error: Focus the intended browser before scrolling."
         left, top, right, bottom = content_rect(active)
-        # Capture the central feed, excluding fixed sidebars and browser chrome.
+        # Capture the central feed, excluding sticky top headers, fixed sidebars and chrome.
         width, height = right - left, bottom - top
         if width < 250 or height < 200:
             return "Error: Browser content is not sufficiently visible to scroll."
-        region = (left + int(width * .32), top + 20, int(width * .36), height - 40)
+        top_skip = min(110, max(20, int(height * 0.16)))
+        region = (left + int(width * .32), top + top_skip, int(width * .36), max(80, height - top_skip - 40))
         remaining = max(1, min(30, round(amount / 120)))
         if fast:
             chunk = max(3, min(6, (height - 40) // 140))

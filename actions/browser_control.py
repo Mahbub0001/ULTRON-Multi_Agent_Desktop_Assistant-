@@ -1440,6 +1440,39 @@ def browser_control(
         _log(player, result)
         return result
 
+    if action == "switch_tab":
+        target = str(params.get("title") or params.get("query") or params.get("text") or params.get("url") or "").strip()
+        if not target:
+            return "Error: Provide a tab title or keyword for switch_tab."
+        if _native_browser_window():
+            try:
+                from pywinauto import Desktop
+                from core.universal_operator import get_active_window
+                active = get_active_window()
+                win = Desktop(backend="uia").window(handle=active.hwnd).wrapper_object()
+                needle = target.casefold()
+                matches = []
+                for tab in win.descendants(control_type="TabItem"):
+                    name = (tab.window_text() or "").strip()
+                    if name and needle in name.casefold():
+                        matches.append((name, tab))
+                if matches:
+                    tab_name, tab_el = matches[0]
+                    try:
+                        tab_el.select()
+                    except Exception:
+                        tab_el.click_input()
+                    time.sleep(0.15)
+                    res = f"Switched to existing tab: {tab_name}"
+                    _log(player, res)
+                    return res
+                available = [((t.window_text() or "").strip()) for t in win.descendants(control_type="TabItem")]
+                available = [a for a in available if a][:10]
+                return f"Error: No open tab matching '{target}'. Open tabs: {', '.join(available) or 'unavailable'}."
+            except Exception as exc:
+                return f"Error: Could not enumerate browser tabs: {exc}."
+        return "Error: Focus a native browser window to switch tabs by title."
+
     if action == "verify_state":
         if _native_browser_window():
             from actions.computer_control import computer_control as _cc
@@ -1538,7 +1571,7 @@ def browser_control(
             "scroll", "press", "reload", "back", "forward", "new_tab", "close_tab",
             "next_tab", "prev_tab", "reopen_tab", "address_bar", "search_bar",
             "zoom_in", "zoom_out", "zoom_reset", "fullscreen", "search", "youtube_search", "switch_browser", "find",
-            "hotkey", "youtube_speed", "youtube_control"
+            "hotkey", "youtube_speed", "youtube_control", "youtube_volume"
         ):
             # Focus open browser window before sending native keys / scrolls only if not already active
             if action not in ("search", "youtube_search"):
@@ -1631,18 +1664,61 @@ def browser_control(
                         else:
                             result = "No keys specified for hotkey."
                     elif action == "youtube_speed":
-                        direction = params.get("direction", "up").lower().strip()
-                        if direction == "up":
+                        target_speed = params.get("target_speed")
+                        direction = str(params.get("direction", "up")).lower().strip()
+                        if target_speed is not None or direction in ("0.25", "0.5", "0.75", "1", "1.0", "1.25", "1.5", "1.75", "2", "2.0", "2x"):
+                            raw_spd = str(target_speed if target_speed is not None else direction).lower().replace("x", "").strip()
+                            try:
+                                spd = float(raw_spd)
+                            except ValueError:
+                                return f"Invalid speed '{raw_spd}'. Use 0.25 to 2.0."
+                            spd = max(0.25, min(2.0, round(spd * 4) / 4.0))
+                            if spd >= 2.0:
+                                for _ in range(7):
+                                    pyautogui.hotkey("shift", ".")
+                                    time.sleep(0.04)
+                            else:
+                                for _ in range(7):
+                                    pyautogui.hotkey("shift", ",")
+                                    time.sleep(0.04)
+                                steps = int(round((spd - 0.25) / 0.25))
+                                for _ in range(steps):
+                                    pyautogui.hotkey("shift", ".")
+                                    time.sleep(0.04)
+                            result = f"YouTube playback speed set to {spd:g}x."
+                        elif direction == "up":
                             pyautogui.hotkey("shift", ".")
+                            result = "YouTube speed up."
                         elif direction == "down":
                             pyautogui.hotkey("shift", ",")
+                            result = "YouTube speed down."
                         elif direction == "normal":
-                            pyautogui.hotkey("shift", "/")
+                            for _ in range(7):
+                                pyautogui.hotkey("shift", ",")
+                                time.sleep(0.04)
+                            for _ in range(3):
+                                pyautogui.hotkey("shift", ".")
+                                time.sleep(0.04)
+                            result = "YouTube playback speed set to 1x."
                         else:
-                            result = f"Unknown direction: {direction}. Use 'up', 'down', or 'normal'."
+                            result = f"Unknown direction: {direction}. Use 'up', 'down', 'normal', or target_speed (0.25-2.0)."
                             _log(player, result)
                             return result
-                        result = f"YouTube speed {direction}."
+                    elif action == "youtube_volume":
+                        raw_lvl = params.get("level")
+                        if raw_lvl is None:
+                            raw_lvl = params.get("amount", 50)
+                        try:
+                            lvl = max(0, min(100, int(round(float(raw_lvl) / 5.0) * 5)))
+                        except (TypeError, ValueError):
+                            return "Error: Provide numeric 'level' (0-100) for youtube_volume."
+                        for _ in range(20):
+                            pyautogui.press("down")
+                            time.sleep(0.015)
+                        for _ in range(lvl // 5):
+                            pyautogui.press("up")
+                            time.sleep(0.015)
+                        result = f"YouTube player volume set to {lvl}%."
                     elif action == "youtube_control":
                         yt_action = params.get("yt_action", "").lower().strip()
                         key_map = {
@@ -1795,7 +1871,7 @@ TOOL = {
         "properties": {
             "action": {
                 "type": "STRING",
-                "description": "go_to | search | click | hover | verify_state | type | scroll | start_scroll | stop_scroll | close_tabs | fill_form | smart_click | smart_type | get_text | get_url | press | hotkey | youtube_speed | youtube_control | new_tab | close_tab | screenshot | back | forward | reload | switch | list_browsers | close | close_all"
+                "description": "go_to | search | click | hover | verify_state | type | scroll | start_scroll | stop_scroll | switch_tab | close_tabs | fill_form | smart_click | smart_type | get_text | get_url | press | hotkey | youtube_speed | youtube_volume | youtube_control | new_tab | close_tab | screenshot | back | forward | reload | switch | list_browsers | close | close_all"
             },
             "browser": {
                 "type": "STRING",
@@ -1830,6 +1906,18 @@ TOOL = {
             "direction": {
                 "type": "STRING",
                 "description": "up | down for scroll or youtube_speed direction"
+            },
+            "title": {
+                "type": "STRING",
+                "description": "Tab title keyword for switch_tab (e.g. 'YouTube', 'Tic Tac Toe')."
+            },
+            "target_speed": {
+                "type": "NUMBER",
+                "description": "Exact YouTube playback speed for youtube_speed: 0.25 to 2.0 (e.g. 2.0 for 2x)."
+            },
+            "level": {
+                "type": "INTEGER",
+                "description": "YouTube player volume percentage (0-100) for youtube_volume."
             },
             "speed": {
                 "type": "STRING",

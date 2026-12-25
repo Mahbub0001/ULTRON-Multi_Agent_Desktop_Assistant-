@@ -369,29 +369,35 @@ def play_tictactoe_loop(
                 board = expected_board
                 break
 
+            # Wait for Google's SVG mark animation AND the bot's reply so we never
+            # double-click the same cell while its X stroke is still animating.
             updated = False
-            deadline = time.monotonic() + 2.4
+            our_mark_seen = False
+            deadline = time.monotonic() + 2.8
             while time.monotonic() < deadline and not _stopped():
-                time.sleep(0.18)
+                time.sleep(0.22)
                 frame = capture_fn()
                 det_next, is_google = _read_board(frame)
                 if det_next is None:
                     continue
                 new_board, centers, panel_rect = det_next
-                if new_board != board and infer_turn(new_board) == player_mark:
-                    board = new_board
-                    updated = True
-                    break
+                if new_board[mr][mc] == player_mark:
+                    our_mark_seen = True
                 if check_winner(new_board) is not None:
                     board = new_board
                     updated = True
                     break
-                # Google briefly shows only our mark while its bot thinks; keep waiting.
+                if our_mark_seen and infer_turn(new_board) == player_mark and new_board != expected_board:
+                    board = new_board
+                    updated = True
+                    break
                 if new_board != board:
                     board = new_board
 
             if not updated and check_winner(board) is None:
-                # Re-sync once before bailing to avoid getting stuck if board was cleared/changed.
+                if not our_mark_seen:
+                    # Click may have missed or been ignored; allow one safe retry via loop.
+                    continue
                 frame = capture_fn()
                 det_next, _ = _read_board(frame)
                 if det_next is None or det_next[0] == expected_board:
