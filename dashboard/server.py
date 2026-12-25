@@ -470,7 +470,8 @@ class DashboardServer:
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
         self._uploads_dir                 = UPLOADS_DIR
         self._login_html                  = _read("login.html")
-        self._app_html                    = _read("app.html")
+        self._app_html                    = _read("app.html") if (STATIC_DIR / "app.html").is_file() else ""
+        self.studio_hub                   = None
         self.app                          = self._build_app()
 
     # ── one-time key management ───────────────────────────────────────────
@@ -557,9 +558,10 @@ class DashboardServer:
 
         @app.get("/", response_class=HTMLResponse)
         async def index():
-            # Auth is handled client-side via sessionStorage bearer token.
-            # Server-side header auth can't work here because browser navigations
-            # don't send custom headers (location.href doesn't carry Authorization).
+            from dashboard.api_routes import FRONTEND_DIST
+            spa_index = FRONTEND_DIST / "index.html"
+            if spa_index.is_file():
+                return HTMLResponse(spa_index.read_text(encoding="utf-8"))
             html = (self._app_html
                     .replace("__IP__", self._ip)
                     .replace("__PORT__", str(PORT)))
@@ -835,6 +837,8 @@ class DashboardServer:
             finally:
                 self._clients.discard(websocket)
 
+        from dashboard.api_routes import register_studio_routes
+        self.studio_hub = register_studio_routes(app, self, getattr(self, "studio_hub", None))
         return app
 
     # ── serve ─────────────────────────────────────────────────────────────
