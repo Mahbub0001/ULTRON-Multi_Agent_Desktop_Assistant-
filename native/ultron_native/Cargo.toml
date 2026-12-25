@@ -1,0 +1,18 @@
+[package]
+name = "ultron_native"
+version = "0.1.0"
+edition = "2021"
+description = "Optional Rust native hot-path kernels for ULTRON (echo cancellation + 3D avatar math)"
+
+[lib]
+name = "ultron_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py311"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
