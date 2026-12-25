@@ -24,6 +24,9 @@ def test_computer_control_exposes_agent_run_and_stop_agent():
 
 def test_execute_step_handles_all_design_and_software_gestures():
     gui = MagicMock()
+    assert execute_step({"action": "hover", "box_2d": [100, 100, 200, 200], "seconds": 0.2}, 1000, 1000, gui) == "hover (150,150)"
+    gui.moveTo.assert_called_with(150, 150, duration=0.12)
+
     assert execute_step({"action": "click", "box_2d": [400, 400, 600, 600]}, 1000, 1000, gui) == "click (500,500)"
     gui.click.assert_called_with(500, 500, button="left", clicks=1)
 

@@ -3,6 +3,16 @@ import time
 from core.tool_result import VerifiedResult
 
 
+def _proc_name(hwnd) -> str:
+    try:
+        import psutil
+        import win32process
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        return psutil.Process(pid).name().casefold() if pid else ""
+    except Exception:
+        return ""
+
+
 def focus(title=""):
     import win32gui as gui
     import win32con as con
@@ -12,22 +22,37 @@ def focus(title=""):
             raise RuntimeError("No active target window")
         return active
     query = title.casefold().strip()
-    if active and query in gui.GetWindowText(active).casefold():
+    if active and (query in gui.GetWindowText(active).casefold()
+                   or query == _proc_name(active).removesuffix(".exe")):
         return active
-    matches = []
+    title_matches = []
+    proc_matches = []
     def collect(hwnd, _):
-        if gui.IsWindowVisible(hwnd) and query in gui.GetWindowText(hwnd).casefold():
-            matches.append(hwnd)
+        if not gui.IsWindowVisible(hwnd):
+            return
+        wtitle = gui.GetWindowText(hwnd).strip()
+        if not wtitle:
+            return
+        if query in wtitle.casefold():
+            title_matches.append(hwnd)
+        elif query in _proc_name(hwnd).removesuffix(".exe"):
+            proc_matches.append(hwnd)
     gui.EnumWindows(collect, None)
-    exact = [h for h in matches if gui.GetWindowText(h).casefold() == query]
-    matches = exact or matches
+    exact = [h for h in title_matches if gui.GetWindowText(h).casefold() == query]
+    matches = exact or title_matches or proc_matches
     if len(matches) != 1:
         raise RuntimeError(f"Target '{title}' has {len(matches)} matching windows; use its exact title")
     hwnd = matches[0]
     if gui.IsIconic(hwnd):
         gui.ShowWindow(hwnd, con.SW_RESTORE)
-    gui.SetForegroundWindow(hwnd)
-    deadline = time.monotonic() + 0.5
+    try:
+        gui.SetForegroundWindow(hwnd)
+    except Exception:
+        try:
+            gui.BringWindowToTop(hwnd)
+        except Exception:
+            pass
+    deadline = time.monotonic() + 0.6
     while time.monotonic() < deadline:
         if gui.GetForegroundWindow() == hwnd:
             return hwnd

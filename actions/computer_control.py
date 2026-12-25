@@ -1263,7 +1263,9 @@ def computer_control(
         if action in ("move", "mouse_move"):
             target_win = params.get("title") or params.get("app") or ""
             if target_win:
-                _focus_window(target_win)
+                focused = _focus_window(target_win)
+                if not focused.startswith("Focused window:"):
+                    return focused
                 time.sleep(0.15)
             desc = params.get("description") or params.get("element") or params.get("target") or ""
             dur = float(params.get("duration", 0.35))
@@ -1349,7 +1351,9 @@ def computer_control(
             goal = str(params.get("goal") or params.get("description") or params.get("text") or "").strip()
             target_win = str(params.get("title") or params.get("app") or "").strip()
             if target_win:
-                _focus_window(target_win)
+                focused = _focus_window(target_win)
+                if not focused.startswith("Focused window:"):
+                    return focused
                 time.sleep(0.15)
             _agent_stop.clear()
             log_fn = (lambda msg: player.write_log(msg)) if player and hasattr(player, "write_log") else None
@@ -1369,7 +1373,9 @@ def computer_control(
             from actions.form_filler import fill_form_visual
             target_win = params.get("title") or params.get("app") or ""
             if target_win:
-                _focus_window(target_win)
+                focused = _focus_window(target_win)
+                if not focused.startswith("Focused window:"):
+                    return focused
                 time.sleep(0.15)
             return fill_form_visual(
                 fields=params.get("fields") or {},
