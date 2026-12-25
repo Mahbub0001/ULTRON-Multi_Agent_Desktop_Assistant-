@@ -1429,6 +1429,17 @@ def browser_control(
         _log(player, result)
         return result
 
+    if action == "fill_form" and _native_browser_window():
+        from actions.form_filler import fill_form_visual
+        result = fill_form_visual(
+            fields=params.get("fields") or {},
+            submit=bool(params.get("submit", False)),
+            max_scrolls=int(params.get("max_scrolls", 4)),
+            is_browser=True,
+        )
+        _log(player, result)
+        return result
+
     if action == "verify_state":
         if _native_browser_window():
             from actions.computer_control import computer_control as _cc
@@ -1819,6 +1830,18 @@ TOOL = {
             "direction": {
                 "type": "STRING",
                 "description": "up | down for scroll or youtube_speed direction"
+            },
+            "speed": {
+                "type": "STRING",
+                "description": "Scroll speed: normal | fast (default: normal)"
+            },
+            "fields": {
+                "type": "OBJECT",
+                "description": "For fill_form: mapping of field label/description to desired value (text, radio option, dropdown option, or true/false for checkbox)."
+            },
+            "submit": {
+                "type": "BOOLEAN",
+                "description": "For fill_form: click submit button after all fields are filled (default false for safety)."
             },
             "amount": {
                 "type": "INTEGER",

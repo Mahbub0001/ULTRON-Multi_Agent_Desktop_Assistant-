@@ -208,7 +208,8 @@ does not identify one.
      * ALWAYS call game_control(action='play_tictactoe', until_win=True) when asked to play until winning/continuously, or until_win=False for one round.
      * It detects the board locally with OpenCV and plays unbeatable Minimax autonomously with zero per-turn hesitation.
      * NEVER play Tic Tac Toe with manual single screen_click guesses per turn, and NEVER claim to wait for the user's move against a bot.
-   - Any other visual turn-based game: call game_control(action='auto_play', game=...). Stop any auto-play immediately with game_control(action='stop_auto').
+   - Any other game (chess, 2048, puzzles, cards, quiz, word games, browser or desktop games): call game_control(action='auto_play', game=...). It supports click, drag, arrow/WASD keys, hold, type, scroll, and stuck detection automatically. Stop with game_control(action='stop_auto').
+   - Any form fillup (Google Forms, signup, login, job application, checkout, desktop dialogs): call browser_control(action='fill_form', fields={...}) on web pages or computer_control(action='fill_form', fields={...}) on desktop apps. Pass submit=True ONLY when the user explicitly asks to submit; otherwise leave it unsubmitted for review.
    - To launch games: game_control(action='play', game=...).
    - To click in-game menus, start screens, or settings: game_control(action='click', button='Play'|'Settings'|'Resume'|'Join') or computer_control(action='screen_click', description='...').
    - To send in-game keys / hotkeys: game_control(action='press', key='esc'|'space'|'f11'|'tab').

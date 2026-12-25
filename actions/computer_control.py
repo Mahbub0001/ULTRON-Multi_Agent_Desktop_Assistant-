@@ -1316,6 +1316,19 @@ def computer_control(
                 action_type=str(params.get("action_type", "click")).lower()
             )
 
+        if action == "fill_form":
+            from actions.form_filler import fill_form_visual
+            target_win = params.get("title") or params.get("app") or ""
+            if target_win:
+                _focus_window(target_win)
+                time.sleep(0.15)
+            return fill_form_visual(
+                fields=params.get("fields") or {},
+                submit=bool(params.get("submit", False)),
+                max_scrolls=int(params.get("max_scrolls", 4)),
+                is_browser=False,
+            )
+
         if action in ("screen_analyze", "analyze_screen"):
             target_win = params.get("title") or params.get("app") or ""
             return _screen_analyze(window_title=target_win)
@@ -1492,7 +1505,7 @@ TOOL = {
         "properties": {
             "action": {
                 "type": "STRING",
-                "description": "operate | screen_analyze | screen_click | screen_find | verify_state | hover | move | click | double_click | right_click | type | smart_type | hotkey | press | scroll | drag | copy | cut | paste | screenshot | wait | clear_field | focus_window | list_windows | active_window | close_window | maximize_window | minimize_window | restore_window | fullscreen | snap_left | snap_right | move_window_monitor | close_tab | new_tab | reopen_tab | next_tab | prev_tab | select_all | find | print | save_as | zoom_in | zoom_out | zoom_reset | task_manager | run_dialog | settings | file_explorer | action_center | quick_settings | emoji_picker | clipboard_history | virtual_desktop_new | virtual_desktop_close | virtual_desktop_switch | lock_screen | app_shortcut | switch_app | save | undo | redo | random_data | user_data"
+                "description": "operate | fill_form | screen_analyze | screen_click | screen_find | verify_state | hover | move | click | double_click | right_click | type | smart_type | hotkey | press | scroll | drag | copy | cut | paste | screenshot | wait | clear_field | focus_window | list_windows | active_window | close_window | maximize_window | minimize_window | restore_window | fullscreen | snap_left | snap_right | move_window_monitor | close_tab | new_tab | reopen_tab | next_tab | prev_tab | select_all | find | print | save_as | zoom_in | zoom_out | zoom_reset | task_manager | run_dialog | settings | file_explorer | action_center | quick_settings | emoji_picker | clipboard_history | virtual_desktop_new | virtual_desktop_close | virtual_desktop_switch | lock_screen | app_shortcut | switch_app | save | undo | redo | random_data | user_data"
             },
             "text": {
                 "type": "STRING",
@@ -1545,6 +1558,14 @@ TOOL = {
             "title": {
                 "type": "STRING",
                 "description": "Window title for focus_window"
+            },
+            "fields": {
+                "type": "OBJECT",
+                "description": "For fill_form: mapping of field label/description to desired value (text, radio option, dropdown option, or true/false for checkbox)."
+            },
+            "submit": {
+                "type": "BOOLEAN",
+                "description": "For fill_form: submit after filling all requested fields (default false)."
             },
             "description": {
                 "type": "STRING",
