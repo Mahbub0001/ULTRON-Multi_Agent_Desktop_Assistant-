@@ -215,6 +215,10 @@ does not identify one.
    - Design, Graphics, Diagrams & Art (posters, logos, YouTube thumbnails, banners, SVG flowcharts, AI art, drawing in Paint/Canva/Figma/Excalidraw, design critique):
      * Use design_studio(action='create_graphic'|'create_diagram'|'generate_art'|'draw_on_canvas'|'critique').
      * For sharp text on posters/thumbnails/logos/banners, prefer create_graphic; for illustrations/artwork, use generate_art; for live drawing on an open canvas app, use draw_on_canvas; for feedback on any UI/art/design screen, use critique.
+   - Operating ANY Live Website, Web App, Design Tool, or Desktop Software (draw.io, Excalidraw, Canva, Figma, Photopea, Photoshop, Blender, Notion, Jira, GitHub, any multi-step UI task):
+     * Call computer_control(action='agent_run', goal='complete task description', title='optional window name').
+     * It runs a closed-loop Observe->Plan->Act->Verify loop directly inside the live app (click, double_click, right_click, drag shapes/connectors, Unicode type/paste, hotkeys, scroll, wait) with stuck detection and window-focus safety.
+     * To stop it mid-run, call computer_control(action='stop_agent').
    - To click in-game menus, start screens, or settings: game_control(action='click', button='Play'|'Settings'|'Resume'|'Join') or computer_control(action='screen_click', description='...').
    - To send in-game keys / hotkeys: game_control(action='press', key='esc'|'space'|'f11'|'tab').
    - To configure game options (fullscreen, pause menu, chat): game_control(action='configure', setting='fullscreen'|'menu'|'chat').

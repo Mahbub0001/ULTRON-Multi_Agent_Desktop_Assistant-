@@ -12,8 +12,11 @@ if platform.system() == "Windows":
 else:
     _WIN_HIDE: dict = {}
 import time
+import threading
 import random
 from pathlib import Path
+
+_agent_stop = threading.Event()
 
 try:
     import pyautogui
@@ -1316,6 +1319,27 @@ def computer_control(
                 action_type=str(params.get("action_type", "click")).lower()
             )
 
+        if action == "agent_run":
+            from actions.visual_agent import run_visual_agent
+            goal = str(params.get("goal") or params.get("description") or params.get("text") or "").strip()
+            target_win = str(params.get("title") or params.get("app") or "").strip()
+            if target_win:
+                _focus_window(target_win)
+                time.sleep(0.15)
+            _agent_stop.clear()
+            log_fn = (lambda msg: player.write_log(msg)) if player and hasattr(player, "write_log") else None
+            return run_visual_agent(
+                goal=goal,
+                app_hint=target_win,
+                max_steps=int(params.get("max_steps", 20)),
+                stop_event=_agent_stop,
+                log_fn=log_fn,
+            )
+
+        if action == "stop_agent":
+            _agent_stop.set()
+            return "Stopped visual agent."
+
         if action == "fill_form":
             from actions.form_filler import fill_form_visual
             target_win = params.get("title") or params.get("app") or ""
@@ -1505,7 +1529,7 @@ TOOL = {
         "properties": {
             "action": {
                 "type": "STRING",
-                "description": "operate | fill_form | screen_analyze | screen_click | screen_find | verify_state | hover | move | click | double_click | right_click | type | smart_type | hotkey | press | scroll | drag | copy | cut | paste | screenshot | wait | clear_field | focus_window | list_windows | active_window | close_window | maximize_window | minimize_window | restore_window | fullscreen | snap_left | snap_right | move_window_monitor | close_tab | new_tab | reopen_tab | next_tab | prev_tab | select_all | find | print | save_as | zoom_in | zoom_out | zoom_reset | task_manager | run_dialog | settings | file_explorer | action_center | quick_settings | emoji_picker | clipboard_history | virtual_desktop_new | virtual_desktop_close | virtual_desktop_switch | lock_screen | app_shortcut | switch_app | save | undo | redo | random_data | user_data"
+                "description": "operate | agent_run | stop_agent | fill_form | screen_analyze | screen_click | screen_find | verify_state | hover | move | click | double_click | right_click | type | smart_type | hotkey | press | scroll | drag | copy | cut | paste | screenshot | wait | clear_field | focus_window | list_windows | active_window | close_window | maximize_window | minimize_window | restore_window | fullscreen | snap_left | snap_right | move_window_monitor | close_tab | new_tab | reopen_tab | next_tab | prev_tab | select_all | find | print | save_as | zoom_in | zoom_out | zoom_reset | task_manager | run_dialog | settings | file_explorer | action_center | quick_settings | emoji_picker | clipboard_history | virtual_desktop_new | virtual_desktop_close | virtual_desktop_switch | lock_screen | app_shortcut | switch_app | save | undo | redo | random_data | user_data"
             },
             "text": {
                 "type": "STRING",
@@ -1558,6 +1582,14 @@ TOOL = {
             "title": {
                 "type": "STRING",
                 "description": "Window title for focus_window"
+            },
+            "goal": {
+                "type": "STRING",
+                "description": "For agent_run: complete natural-language task to execute inside the live active website, web app (draw.io, Canva, Figma, Excalidraw, Notion, etc.), or desktop software."
+            },
+            "max_steps": {
+                "type": "INTEGER",
+                "description": "For agent_run: max visual steps (default 20, max 40)."
             },
             "fields": {
                 "type": "OBJECT",
