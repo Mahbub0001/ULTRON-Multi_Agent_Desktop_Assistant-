@@ -3396,9 +3396,23 @@ class TownOfficeCanvas(QWidget):
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
-        self._timer.start(33)  # ~30 FPS
+        # Only animate while visible — running a 30 FPS repaint loop while the
+        # drawer is hidden wastes CPU on the Qt main thread from startup onward.
+        self._timer.setInterval(33)  # ~30 FPS
 
         self._mgr.register_listener(self._on_agent_event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        tmr = getattr(self, "_timer", None)
+        if tmr is not None and not tmr.isActive():
+            tmr.start()
+
+    def hideEvent(self, event):
+        tmr = getattr(self, "_timer", None)
+        if tmr is not None:
+            tmr.stop()
+        super().hideEvent(event)
 
     def _layout_desks(self, w: int, h: int) -> None:
         self._desk_rects.clear()
@@ -3830,7 +3844,20 @@ class AgentTownDrawer(QWidget):
 
         self._refresh_timer = QTimer(self)
         self._refresh_timer.timeout.connect(self.refresh_all)
-        self._refresh_timer.start(2000)
+        # Only refresh cards while the drawer is actually open.
+        self._refresh_timer.setInterval(2000)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        tmr = getattr(self, "_refresh_timer", None)
+        if tmr is not None and not tmr.isActive():
+            tmr.start()
+
+    def hideEvent(self, event):
+        tmr = getattr(self, "_refresh_timer", None)
+        if tmr is not None:
+            tmr.stop()
+        super().hideEvent(event)
 
     def _set_view(self, index: int) -> None:
         self._stack.setCurrentIndex(index)

@@ -2194,11 +2194,16 @@ class JarvisLive:
         # Tell the device picker the exact rates the streams open at, from the
         # constants that actually open them — so it can never list a device that
         # cannot be opened at them.
+        # Do NOT eagerly probe DirectSound/MME streams here via prefetch():
+        # probing opens and closes real audio streams for ~4s right as the live
+        # mic/speaker streams open, which can stall Windows audio drivers at
+        # startup. The cache is warmed lazily on demand when the user opens the
+        # audio picker or resolves a saved non-default device.
         audio_devices.configure(SEND_SAMPLE_RATE, RECEIVE_SAMPLE_RATE)
 
-        # Enumerate audio devices off-thread. The settings drawer must never pay
-        # for host-API enumeration on the Qt thread.
-        audio_devices.prefetch()
+        # Leave INITIALISING immediately so the HUD reflects connecting state
+        # instead of appearing hung while the optional dashboard loads.
+        self.ui.set_state("THINKING")
 
         # Start dashboard (optional — needs: pip install fastapi "uvicorn[standard]" cryptography)
         try:
